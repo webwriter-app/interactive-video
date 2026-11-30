@@ -58,9 +58,9 @@ describe("<webwriter-interactive-video> localization", function () {
     await until(() => w.localize.getLocale() === "pt-BR", "pt-BR");
   });
 
-  it("reads the de catalog for de-AT", async function () {
-    w.setAttribute("lang", "de-AT");
-    await until(() => w.localize.getLocale() === "de", "de-AT as de");
+  it("reads the de catalog for a regional tag without a catalog of its own", async function () {
+    w.setAttribute("lang", "de-LU");
+    await until(() => w.localize.getLocale() === "de", "de-LU as de");
   });
 
   it("falls back to English for an unknown language", async function () {

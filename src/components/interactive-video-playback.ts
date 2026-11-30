@@ -99,6 +99,9 @@ export class PlaybackController {
 
     const time = host.videoPlayer.currentTime;
     host.lastTimeUpdate = time;
+    // A seek that ends at the last reported time (one that replaced an unfinished seek) does not render the widget again,
+    // but the interactions still have to see that the time left their window.
+    host.interactions.showPopups();
     this.publishTime(time);
     host.progressBar.value = time;
     host.videoControlsBar.handleTimeUpdate(time);

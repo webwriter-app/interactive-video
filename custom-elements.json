@@ -8,8 +8,22 @@
       "declarations": [
         {
           "kind": "class",
-          "description": "An audio or video player to which authors add interactions: popups that appear at a given time and pause the media, and chapters.\nThe media is a file (stored as base64 in the widget's JSON data block, together with its details, the waveform and the chapters)\nor a link to YouTube, Vimeo, TikTok, Spotify or a direct file. The player libraries for each kind of source are loaded when it is first used.\nInteractions are `webwriter-video-interaction` children; keys the data block does not know are kept.\nSpace and K play and pause, F toggles fullscreen, M mutes, the arrow keys change volume and skip 5 s, J and L skip 10 s, C opens the chapters.\nInteraction and chapter markers on the progress bar are buttons; in edit mode the arrow keys on an interaction marker move its start time by 1 s, and a pointer drag moves it too.\nThe layout follows the container width (300 to 2100 px) and the controls collapse when it is narrow. The accent of the sliders and markers follows `--ww-theme-accent-1`, the font `--ww-font-family`.\nOn paper the media and its controls are replaced by the title, the chapters and the interactions with their time spans.\n\nConversions: a `video` or `audio` element with a source becomes the media of a new widget, and a media file or direct link becomes a `video` or `audio` element (interactions and chapters are dropped).\nWebVTT (`.vtt`, `text/vtt`) holds the chapters as cues and the interactions as cues `interaction-<id>` with the text of their content; formatting, images and position are dropped.\nAn import replaces the chapters, retimes the interactions with the same id and adds the other cues as new interactions.\nSignals: `time` (number, seconds) and `chapter` (string, title of the current chapter). The widget takes no effects.",
+          "description": "A video or audio player with chapters and timed popups that pause the media.\nUse it to pause a recording for a question or an explanation, or to split a long recording into chapters.\nSet the media with `video-url`. Each popup is a `webwriter-video-interaction` child holding flow content (text, images, other widgets).\nThe chapters go in the data block, a `<script type=\"application/json\" slot=\"data\">` child.",
           "name": "WebwriterInteractiveVideo",
+          "cssProperties": [
+            {
+              "description": "Accent color of the sliders, markers and focus outlines.",
+              "name": "--ww-theme-accent-1"
+            },
+            {
+              "description": "Font of the player and its popups.",
+              "name": "--ww-font-family"
+            },
+            {
+              "description": "Text color of the printed version.",
+              "name": "--ww-text-color"
+            }
+          ],
           "cssParts": [
             {
               "description": "The area that holds the media and the interactions.",
@@ -18,6 +32,12 @@
             {
               "description": "The progress bar and the control bar.",
               "name": "controls"
+            }
+          ],
+          "slots": [
+            {
+              "description": "The popups: `webwriter-video-interaction` elements, in any order. The editor allows no other children besides the data block.",
+              "name": ""
             }
           ],
           "members": [
@@ -97,29 +117,6 @@
             },
             {
               "kind": "field",
-              "name": "#permissions",
-              "privacy": "private",
-              "readonly": true,
-              "default": "new Permissions(this)",
-              "description": "Answers for the components in the shadow tree, so that they follow the editing mode."
-            },
-            {
-              "kind": "field",
-              "name": "#shortcuts",
-              "privacy": "private",
-              "readonly": true,
-              "default": "new Shortcuts(this)",
-              "description": "Runs the player keys declared as `shortcut` in `static actions`."
-            },
-            {
-              "kind": "field",
-              "name": "#data",
-              "privacy": "private",
-              "readonly": true,
-              "description": "The data block. It holds the media, its details, the waveform and the chapters; keys it does not know are kept."
-            },
-            {
-              "kind": "field",
               "name": "fullscreen",
               "readonly": true,
               "default": "new FullscreenController(this)"
@@ -144,36 +141,12 @@
             },
             {
               "kind": "field",
-              "name": "signals",
-              "readonly": true,
-              "description": "Read-only values for other widgets, see the class description."
-            },
-            {
-              "kind": "field",
-              "name": "videoContext",
-              "type": {
-                "text": "InteractiveVideoContext"
-              },
-              "privacy": "private",
-              "description": "The context for the interactive video component, containing all widget data in a JSON object."
-            },
-            {
-              "kind": "field",
-              "name": "_composedContext",
-              "type": {
-                "text": "InteractiveVideoContext"
-              },
-              "privacy": "private",
-              "readonly": true
-            },
-            {
-              "kind": "field",
               "name": "hideInteractions",
               "type": {
                 "text": "boolean"
               },
               "default": "false",
-              "description": "Whether interactions should be shown",
+              "description": "Hides the popups: the media plays through without showing or pausing for any interaction. Their markers stay on the progress bar. Off by default.",
               "attribute": "hide-interactions",
               "reflects": true
             },
@@ -184,7 +157,7 @@
                 "text": "boolean"
               },
               "default": "false",
-              "description": "Whether the video has chapters and they should be shown",
+              "description": "Hides the chapters: no chapter markers, chapter button or list, and no chapters in print or in the `chapter` signal. The chapters stay in the data block. Off by default.",
               "attribute": "hide-chapters",
               "reflects": true
             },
@@ -195,7 +168,7 @@
                 "text": "boolean"
               },
               "default": "false",
-              "description": "Whether the user is allowed to change the playback rate",
+              "description": "Hides the playback speed menu, so that viewers cannot change the speed. Off by default. Spotify and TikTok media never have a speed menu, so they always play at normal speed.",
               "attribute": "disable-playback-rate-change",
               "reflects": true
             },
@@ -206,7 +179,7 @@
                 "text": "string"
               },
               "default": "\"\"",
-              "description": "Video file as a base64 string for offline storage."
+              "description": "A media file imported in the editor, stored in the data block under `videoBase64`; it takes precedence over `video-url`."
             },
             {
               "kind": "field",
@@ -215,28 +188,18 @@
                 "text": "string"
               },
               "default": "\"\"",
-              "description": "Video URL for online playback.",
+              "description": "The media link: a YouTube, Vimeo or TikTok video, a Spotify track or episode (not an album, playlist or show), or a direct URL of a video or audio file whose server allows cross-origin requests and sends a `video/*` or `audio/*` type. Use the address or share link as the provider gives it, such as `https://www.youtube.com/watch?v=…`, `https://youtu.be/…` or `https://open.spotify.com/episode/…`; parameters such as a start time are ignored, and TikTok short links (`vm.tiktok.com`) do not work.",
               "attribute": "video-url",
               "reflects": true
             },
             {
               "kind": "field",
-              "name": "videoLoaded",
-              "type": {
-                "text": "boolean"
-              },
-              "default": "false",
-              "description": "Indicates whether the video is currently loaded.",
-              "attribute": "videoLoaded"
-            },
-            {
-              "kind": "field",
               "name": "videoType",
               "type": {
-                "text": "string"
+                "text": "\"youtube\" | \"vimeo\" | \"spotify\" | \"tiktok\" | \"htmlvideo\" | \"htmlaudio\" | \"placeholder\""
               },
               "default": "\"placeholder\"",
-              "description": "Type of the video source.",
+              "description": "Set by the widget from the source once it loads; authors leave it out. `youtube`, `vimeo`, `tiktok`, `spotify`: embeds; `htmlvideo`, `htmlaudio`: a file or direct link; `placeholder`: no media yet.",
               "attribute": "video-type",
               "reflects": true
             },
@@ -247,7 +210,7 @@
                 "text": "{ title: string; author: string; duration: number }"
               },
               "default": "{ title: \"\", author: \"\", duration: 0, }",
-              "description": "Details of the video, such as title, author, and duration."
+              "description": "The media's title, author and duration, stored in the data block under `videoDetails`."
             },
             {
               "kind": "field",
@@ -256,7 +219,7 @@
                 "text": "number[][] | null"
               },
               "default": "null",
-              "description": "Waveform data for audio visualization generated by WaveSurfer.js."
+              "description": "The waveform of an audio file, which the widget computes and stores in the data block under `waveformData`."
             },
             {
               "kind": "field",
@@ -265,17 +228,7 @@
                 "text": "Chapter[]"
               },
               "default": "[]",
-              "description": "Contains the current chapter configuration as an object."
-            },
-            {
-              "kind": "field",
-              "name": "selectedInteractionId",
-              "type": {
-                "text": "number"
-              },
-              "default": "-1",
-              "description": "Contains the ID of the selected interaction.",
-              "attribute": "selectedInteractionId"
+              "description": "The chapters, stored in the data block under `chapterConfig`."
             },
             {
               "kind": "field",
@@ -283,36 +236,7 @@
               "type": {
                 "text": "WebwriterVideoInteraction[]"
               },
-              "description": "The list of video interaction elements slotted into the component."
-            },
-            {
-              "kind": "field",
-              "name": "tabIndex",
-              "type": {
-                "text": "number"
-              },
-              "default": "-1",
-              "description": "The tab index of the component.",
-              "attribute": "tabIndex",
-              "reflects": true
-            },
-            {
-              "kind": "field",
-              "name": "volumeControlsVisible",
-              "type": {
-                "text": "boolean"
-              },
-              "privacy": "private",
-              "default": "true"
-            },
-            {
-              "kind": "field",
-              "name": "playbackRateControlsVisible",
-              "type": {
-                "text": "boolean"
-              },
-              "privacy": "private",
-              "default": "true"
+              "description": "The popups: the `webwriter-video-interaction` children."
             },
             {
               "kind": "field",
@@ -349,14 +273,6 @@
             },
             {
               "kind": "field",
-              "name": "videoAreaContainer",
-              "type": {
-                "text": "HTMLElement"
-              },
-              "privacy": "private"
-            },
-            {
-              "kind": "field",
               "name": "controlsElement",
               "type": {
                 "text": "HTMLElement"
@@ -371,48 +287,10 @@
             },
             {
               "kind": "field",
-              "name": "interactionsProgressBar",
-              "type": {
-                "text": "InteractionsProgressBar"
-              },
-              "privacy": "private"
-            },
-            {
-              "kind": "field",
               "name": "progressBar",
               "type": {
                 "text": "SlRange"
               }
-            },
-            {
-              "kind": "field",
-              "name": "chaptersDrawer",
-              "type": {
-                "text": "VideoChapterDrawer"
-              },
-              "privacy": "private"
-            },
-            {
-              "kind": "field",
-              "name": "removeVideoDialog",
-              "type": {
-                "text": "SlDialog"
-              },
-              "privacy": "private"
-            },
-            {
-              "kind": "field",
-              "name": "removeInteractionsCheckbox",
-              "type": {
-                "text": "SlCheckbox"
-              },
-              "privacy": "private"
-            },
-            {
-              "kind": "field",
-              "name": "#abort",
-              "privacy": "private",
-              "default": "new AbortController()"
             },
             {
               "kind": "field",
@@ -424,12 +302,6 @@
               "kind": "field",
               "name": "videoBaseSize",
               "description": "The size of the player that interactions are positioned against.",
-              "readonly": true
-            },
-            {
-              "kind": "field",
-              "name": "#aspectRatio",
-              "privacy": "private",
               "readonly": true
             },
             {
@@ -447,7 +319,8 @@
                     "text": "File[]"
                   }
                 }
-              ]
+              ],
+              "description": "Stores the first video or audio file as the media (in `videoBase64`) and clears `video-url`. The drawer action \"Import media file\"."
             },
             {
               "kind": "method",
@@ -456,7 +329,8 @@
                 "type": {
                   "text": "void"
                 }
-              }
+              },
+              "description": "Removes the media and keeps the interactions and chapters. The drawer action \"Remove media\"."
             },
             {
               "kind": "method",
@@ -551,11 +425,13 @@
             },
             {
               "kind": "method",
-              "name": "playVideo"
+              "name": "playVideo",
+              "description": "Starts playback."
             },
             {
               "kind": "method",
-              "name": "pauseVideo"
+              "name": "pauseVideo",
+              "description": "Pauses playback."
             },
             {
               "kind": "method",
@@ -564,25 +440,8 @@
             },
             {
               "kind": "method",
-              "name": "updateBaublePositions"
-            },
-            {
-              "kind": "method",
-              "name": "handleInteractionSlotChange",
-              "privacy": "private"
-            },
-            {
-              "kind": "method",
-              "name": "handleInteractionClosed",
-              "privacy": "private",
-              "parameters": [
-                {
-                  "name": "event",
-                  "type": {
-                    "text": "Event"
-                  }
-                }
-              ]
+              "name": "updateBaublePositions",
+              "description": "Places the interaction markers on the progress bar again, after a change of times or of the media's duration."
             },
             {
               "kind": "method",
@@ -597,86 +456,6 @@
                 }
               ],
               "description": "Clears the media and resets the player; the interactions and chapters go with it unless asked to stay."
-            },
-            {
-              "kind": "method",
-              "name": "toggleChaptersDrawer",
-              "privacy": "private"
-            },
-            {
-              "kind": "method",
-              "name": "closeChaptersDrawer",
-              "privacy": "private"
-            },
-            {
-              "kind": "method",
-              "name": "showRemoveVideoDialog",
-              "privacy": "private"
-            },
-            {
-              "kind": "method",
-              "name": "setShowOverlay",
-              "privacy": "private",
-              "parameters": [
-                {
-                  "name": "e",
-                  "type": {
-                    "text": "CustomEvent"
-                  }
-                }
-              ]
-            },
-            {
-              "kind": "method",
-              "name": "setHasChapters",
-              "privacy": "private",
-              "parameters": [
-                {
-                  "name": "e",
-                  "type": {
-                    "text": "CustomEvent"
-                  }
-                }
-              ]
-            },
-            {
-              "kind": "method",
-              "name": "setAllowPlaybackRateChange",
-              "privacy": "private",
-              "parameters": [
-                {
-                  "name": "e",
-                  "type": {
-                    "text": "CustomEvent"
-                  }
-                }
-              ]
-            },
-            {
-              "kind": "method",
-              "name": "setChapterConfig",
-              "privacy": "private",
-              "parameters": [
-                {
-                  "name": "e",
-                  "type": {
-                    "text": "CustomEvent"
-                  }
-                }
-              ]
-            },
-            {
-              "kind": "method",
-              "name": "jumpToChapter",
-              "privacy": "private",
-              "parameters": [
-                {
-                  "name": "time",
-                  "type": {
-                    "text": "number"
-                  }
-                }
-              ]
             }
           ],
           "attributes": [
@@ -686,7 +465,7 @@
                 "text": "boolean"
               },
               "default": "false",
-              "description": "Whether interactions should be shown",
+              "description": "Hides the popups: the media plays through without showing or pausing for any interaction. Their markers stay on the progress bar. Off by default.",
               "fieldName": "hideInteractions"
             },
             {
@@ -695,7 +474,7 @@
                 "text": "boolean"
               },
               "default": "false",
-              "description": "Whether the video has chapters and they should be shown",
+              "description": "Hides the chapters: no chapter markers, chapter button or list, and no chapters in print or in the `chapter` signal. The chapters stay in the data block. Off by default.",
               "fieldName": "hideChapters"
             },
             {
@@ -704,7 +483,7 @@
                 "text": "boolean"
               },
               "default": "false",
-              "description": "Whether the user is allowed to change the playback rate",
+              "description": "Hides the playback speed menu, so that viewers cannot change the speed. Off by default. Spotify and TikTok media never have a speed menu, so they always play at normal speed.",
               "fieldName": "disablePlaybackRateChange"
             },
             {
@@ -713,50 +492,178 @@
                 "text": "string"
               },
               "default": "\"\"",
-              "description": "Video URL for online playback.",
+              "description": "The media link: a YouTube, Vimeo or TikTok video, a Spotify track or episode (not an album, playlist or show), or a direct URL of a video or audio file whose server allows cross-origin requests and sends a `video/*` or `audio/*` type. Use the address or share link as the provider gives it, such as `https://www.youtube.com/watch?v=…`, `https://youtu.be/…` or `https://open.spotify.com/episode/…`; parameters such as a start time are ignored, and TikTok short links (`vm.tiktok.com`) do not work.",
               "fieldName": "videoURL"
-            },
-            {
-              "name": "videoLoaded",
-              "type": {
-                "text": "boolean"
-              },
-              "default": "false",
-              "description": "Indicates whether the video is currently loaded.",
-              "fieldName": "videoLoaded"
             },
             {
               "name": "video-type",
               "type": {
-                "text": "string"
+                "text": "\"youtube\" | \"vimeo\" | \"spotify\" | \"tiktok\" | \"htmlvideo\" | \"htmlaudio\" | \"placeholder\""
               },
               "default": "\"placeholder\"",
-              "description": "Type of the video source.",
+              "description": "Set by the widget from the source once it loads; authors leave it out. `youtube`, `vimeo`, `tiktok`, `spotify`: embeds; `htmlvideo`, `htmlaudio`: a file or direct link; `placeholder`: no media yet.",
               "fieldName": "videoType"
-            },
-            {
-              "name": "selectedInteractionId",
-              "type": {
-                "text": "number"
-              },
-              "default": "-1",
-              "description": "Contains the ID of the selected interaction.",
-              "fieldName": "selectedInteractionId"
-            },
-            {
-              "name": "tabIndex",
-              "type": {
-                "text": "number"
-              },
-              "default": "-1",
-              "description": "The tab index of the component.",
-              "fieldName": "tabIndex"
             }
           ],
           "superclass": {
             "name": "LitElementWw",
             "package": "@webwriter/lit"
           },
+          "signals": [
+            {
+              "name": "time",
+              "shape": "number",
+              "description": "The playback position in seconds, updated while the media plays and after a seek; 0 before the media loads."
+            },
+            {
+              "name": "chapter",
+              "shape": "string",
+              "description": "The title of the chapter at the playback position; an empty string before the first chapter starts, without chapters, or with `hide-chapters`."
+            }
+          ],
+          "dataBlocks": [
+            {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "$id": "https://cdn.jsdelivr.net/npm/@webwriter/interactive-video@4/schemas/video.schema.json",
+                "title": "Interactive video data",
+                "description": "The data block of <webwriter-interactive-video>: the chapters, details of the media, an imported media file and an audio waveform. Every key is optional, a key of the wrong type is ignored, and unknown keys are kept. The widget writes the four keys back on every change. The media link is the video-url attribute and the popups are child elements, so neither is in here; written markup usually needs only chapterConfig.",
+                "type": "object",
+                "properties": {
+                  "chapterConfig": {
+                    "description": "The chapters, sorted by startTime: the current chapter is the last one that has started. Start the first at 0; the editor keeps the first chapter at 0 and does not delete it. When this is empty or missing, the widget adds one chapter at 0 once the media loads.",
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/chapter"
+                    },
+                    "examples": [
+                      [
+                        {
+                          "title": "Introduction",
+                          "startTime": 0
+                        },
+                        {
+                          "title": "The experiment",
+                          "startTime": 95
+                        }
+                      ]
+                    ]
+                  },
+                  "videoDetails": {
+                    "description": "Details of the media, which the widget fills in: the file name of an imported file, the provider's title and author for an embed, and the duration once it is known.",
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "description": "Title of the media, printed above the chapters and used to name a WebVTT export. An embed replaces it with the provider's title when it loads.",
+                        "type": "string"
+                      },
+                      "author": {
+                        "description": "Author or channel, as the provider reports it. Not shown.",
+                        "type": "string"
+                      },
+                      "duration": {
+                        "description": "Length of the media in whole seconds, 0 while unknown. Used only while the player does not report a duration itself.",
+                        "type": "number",
+                        "minimum": 0
+                      }
+                    }
+                  },
+                  "videoBase64": {
+                    "description": "A media file imported in the editor (\"Import media file\"), as a data URL of a video or audio type, or an empty string for none. It takes precedence over video-url. Leave it empty in written markup and use video-url: the whole file is stored in, and saved with, this block.",
+                    "type": "string",
+                    "pattern": "^(data:(video|audio)/|$)",
+                    "examples": [
+                      "",
+                      "data:video/webm;base64,…"
+                    ]
+                  },
+                  "waveformData": {
+                    "description": "The waveform of an audio file or direct audio link, which the widget computes on the first load and stores so that it can draw it at once later: one array (one channel) of up to 24000 peak amplitudes with two decimals. null or missing: it is computed again. Never write it by hand.",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "number",
+                        "minimum": -1,
+                        "maximum": 1
+                      }
+                    }
+                  }
+                },
+                "$defs": {
+                  "chapter": {
+                    "description": "A chapter: a marker on the progress bar and an entry in the chapter list.",
+                    "type": "object",
+                    "required": [
+                      "title",
+                      "startTime"
+                    ],
+                    "properties": {
+                      "title": {
+                        "description": "Plain-text title, shown in the control bar while the chapter plays, in the chapter list and in print, and published as the chapter signal.",
+                        "type": "string",
+                        "examples": [
+                          "Introduction"
+                        ]
+                      },
+                      "startTime": {
+                        "description": "Start in seconds from the beginning of the media, decimals allowed (95 is 1:35), not mm:ss.",
+                        "type": "number",
+                        "minimum": 0,
+                        "examples": [
+                          0,
+                          95
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              "description": "The chapters, details of the media, an imported media file and an audio waveform."
+            },
+            {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "$id": "https://cdn.jsdelivr.net/npm/@webwriter/interactive-video@4/schemas/chapter-seed.schema.json",
+                "title": "Interactive video chapter seed",
+                "description": "A second block for snippets whose data block holds a media file: it keeps the chapters apart, so that snippet translation can key their titles. When the widget connects, it replaces the chapters of its data block with these and removes this block. A block without a chapterConfig array is ignored and stays; other keys are dropped with the block. Written markup puts the chapters in the data block instead.",
+                "type": "object",
+                "required": [
+                  "chapterConfig"
+                ],
+                "properties": {
+                  "chapterConfig": {
+                    "description": "The chapters, as chapterConfig in the data block: sorted by startTime, the first at 0.",
+                    "type": "array",
+                    "items": {
+                      "description": "A chapter.",
+                      "type": "object",
+                      "required": [
+                        "title",
+                        "startTime"
+                      ],
+                      "properties": {
+                        "title": {
+                          "description": "Plain-text title of the chapter.",
+                          "type": "string"
+                        },
+                        "startTime": {
+                          "description": "Start in seconds from the beginning of the media, decimals allowed, not mm:ss.",
+                          "type": "number",
+                          "minimum": 0
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "selector": "script[type=\"application/json\"][slot=\"data\"][data-video-chapters]",
+              "description": "Snippets only: chapters that the widget moves into its data block once, then removes the block."
+            }
+          ],
           "tagName": "webwriter-interactive-video",
           "customElement": true
         }
@@ -786,12 +693,18 @@
       "declarations": [
         {
           "kind": "class",
-          "description": "`webwriter-video-interaction` is a custom element that represents an interaction in a `replace` interaction.\nIt extends `LitElementWw` and provides a slot for content insertion.\nIn edit mode the grip at the top moves the popup with a pointer or the arrow keys (1 %, or 5 % with Shift).\nClosing a popup dismisses it for its current time window. Its timeline marker opens it again.\nOn paper the popup is printed as a block with its time span.",
+          "description": "A timed popup, only used as a child of `webwriter-interactive-video`.\nIt appears over the player from `starttime` to `endtime`, at `posx`/`posy` with `width`/`height`, and holds flow content such as paragraphs, lists, images or another widget.\nAn empty popup gets an empty paragraph.\nIn edit mode the grip at the top moves it with a pointer or the arrow keys (1 %, or 5 % with Shift).\nClosing a popup dismisses it for its current time window; its timeline marker opens it again.\nOn paper it is printed as a block with its time span.",
           "name": "WebwriterVideoInteraction",
           "cssParts": [
             {
               "description": "The popup box.",
               "name": "interaction"
+            }
+          ],
+          "slots": [
+            {
+              "description": "The popup's content: flow content such as paragraphs, lists, images or another widget. It scrolls when it is taller than the popup.",
+              "name": ""
             }
           ],
           "members": [
@@ -843,30 +756,12 @@
             },
             {
               "kind": "field",
-              "name": "#permissions",
-              "privacy": "private",
-              "readonly": true,
-              "default": "new Permissions(this)"
-            },
-            {
-              "kind": "field",
-              "name": "tabIndex",
-              "type": {
-                "text": "number"
-              },
-              "default": "-1",
-              "description": "The tab index of the component.",
-              "attribute": "tabIndex",
-              "reflects": true
-            },
-            {
-              "kind": "field",
               "name": "startTime",
               "type": {
                 "text": "number"
               },
-              "description": "The interaction start time in seconds.",
-              "attribute": "startTime",
+              "description": "Required: when the popup appears, in seconds from the start of the media (decimals allowed; 90 is 1:30), not mm:ss.",
+              "attribute": "starttime",
               "reflects": true
             },
             {
@@ -875,8 +770,8 @@
               "type": {
                 "text": "number"
               },
-              "description": "The interaction end time in seconds.",
-              "attribute": "endTime",
+              "description": "Required: when the popup disappears, in seconds, at least 2 s after `starttime`: the player reads the time only a few times a\nsecond (Spotify less often), so a shorter window can pass unseen, without popup or pause. The editor gives new popups 5 s.\nA paused popup stays until playback resumes past this time.",
+              "attribute": "endtime",
               "reflects": true
             },
             {
@@ -886,19 +781,9 @@
                 "text": "boolean"
               },
               "default": "false",
-              "description": "Whether the interaction should pause the video when shown.",
-              "attribute": "noInitialPause",
+              "description": "Keeps the media playing when the popup appears. Without it the popup pauses the media each time playback enters its time window. Use it for captions or notes.",
+              "attribute": "noinitialpause",
               "reflects": true
-            },
-            {
-              "kind": "field",
-              "name": "hasPaused",
-              "type": {
-                "text": "boolean"
-              },
-              "default": "false",
-              "description": "Whether the interaction has already paused the video.",
-              "attribute": "hasPaused"
             },
             {
               "kind": "field",
@@ -906,8 +791,8 @@
               "type": {
                 "text": "number"
               },
-              "description": "The x position of the interaction as a percentage of the video width.",
-              "attribute": "posX",
+              "description": "Required: the popup's left edge in percent (0-100) of the player width. With landscape media keep `posx` + `width`/8 at most 100. New popups get 25.",
+              "attribute": "posx",
               "reflects": true
             },
             {
@@ -916,8 +801,8 @@
               "type": {
                 "text": "number"
               },
-              "description": "The y position of the interaction as a percentage of the video height.",
-              "attribute": "posY",
+              "description": "Required: the popup's top edge in percent (0-100) of the player height. With 16:9 media keep `posy` + `height`/4.5 at most 100. New popups get 25.",
+              "attribute": "posy",
               "reflects": true
             },
             {
@@ -926,7 +811,7 @@
               "type": {
                 "text": "number"
               },
-              "description": "The width of the interaction in pixels.",
+              "description": "Required: the popup's width in px on a player 800 px wide (800 px high for portrait media); it scales with the real player. At least 10. New popups get half the player, 400 with landscape media.",
               "attribute": "width",
               "reflects": true
             },
@@ -936,7 +821,7 @@
               "type": {
                 "text": "number"
               },
-              "description": "The height of the interaction in pixels.",
+              "description": "Required: the popup's height in px on the same scale, where a 16:9 player is 450 high. At least 10. New popups get 225.",
               "attribute": "height",
               "reflects": true
             },
@@ -947,95 +832,9 @@
                 "text": "string | undefined"
               },
               "default": "undefined",
-              "description": "The background color of the interaction overlay.",
+              "description": "CSS color of the popup box, such as `#fff3cd` or `lightyellow`. White by default.",
               "attribute": "background-color",
               "reflects": true
-            },
-            {
-              "kind": "field",
-              "name": "parentWidth",
-              "type": {
-                "text": "number"
-              },
-              "description": "The width of the parent video player.",
-              "attribute": "parentWidth"
-            },
-            {
-              "kind": "field",
-              "name": "parentHeight",
-              "type": {
-                "text": "number"
-              },
-              "description": "The height of the parent video player.",
-              "attribute": "parentHeight"
-            },
-            {
-              "kind": "field",
-              "name": "videoBaseWidth",
-              "type": {
-                "text": "number"
-              },
-              "default": "800",
-              "description": "The video width in non-full-screen mode.",
-              "attribute": "videoBaseWidth"
-            },
-            {
-              "kind": "field",
-              "name": "videoBaseHeight",
-              "type": {
-                "text": "number"
-              },
-              "default": "450",
-              "description": "The video height in non-full-screen mode.",
-              "attribute": "videoBaseHeight"
-            },
-            {
-              "kind": "field",
-              "name": "isDragging",
-              "type": {
-                "text": "boolean"
-              },
-              "privacy": "private",
-              "default": "false"
-            },
-            {
-              "kind": "field",
-              "name": "draggingPosX",
-              "type": {
-                "text": "number"
-              },
-              "privacy": "private",
-              "default": "0"
-            },
-            {
-              "kind": "field",
-              "name": "draggingPosY",
-              "type": {
-                "text": "number"
-              },
-              "privacy": "private",
-              "default": "0"
-            },
-            {
-              "kind": "field",
-              "name": "container",
-              "type": {
-                "text": "HTMLDivElement"
-              },
-              "privacy": "private"
-            },
-            {
-              "kind": "field",
-              "name": "dragIcon",
-              "type": {
-                "text": "SlIcon"
-              },
-              "privacy": "private"
-            },
-            {
-              "kind": "method",
-              "name": "ensureParagraph",
-              "privacy": "private"
             },
             {
               "kind": "method",
@@ -1044,51 +843,8 @@
                 "type": {
                   "text": "void"
                 }
-              }
-            },
-            {
-              "kind": "method",
-              "name": "moveByKey",
-              "privacy": "private",
-              "parameters": [
-                {
-                  "name": "e",
-                  "type": {
-                    "text": "KeyboardEvent"
-                  }
-                }
-              ],
-              "description": "Moves the popup with the arrow keys on the grip, so that it can be placed without a pointer."
-            },
-            {
-              "kind": "method",
-              "name": "announcePositionChange",
-              "privacy": "private"
-            },
-            {
-              "kind": "method",
-              "name": "startDragging",
-              "privacy": "private",
-              "parameters": [
-                {
-                  "name": "e",
-                  "type": {
-                    "text": "PointerEvent"
-                  },
-                  "description": "PointerEvent that initiates the dragging."
-                }
-              ],
-              "description": "Initiates the dragging process when the user starts dragging the drag icon."
-            },
-            {
-              "kind": "method",
-              "name": "handleClick",
-              "privacy": "private"
-            },
-            {
-              "kind": "method",
-              "name": "closePopup",
-              "privacy": "private"
+              },
+              "description": "Removes the popup from its player. The drawer action \"Delete interaction\"."
             }
           ],
           "events": [
@@ -1096,19 +852,22 @@
               "name": "positionChanged",
               "type": {
                 "text": "CustomEvent"
-              }
+              },
+              "description": "The popup was moved in edit mode; `detail.id` is its `id`."
             },
             {
               "name": "interactionClicked",
               "type": {
                 "text": "CustomEvent"
-              }
+              },
+              "description": "The visible popup was clicked; `detail.id` is its `id`. The player selects it."
             },
             {
               "name": "interactionClosed",
               "type": {
                 "text": "CustomEvent"
-              }
+              },
+              "description": "The close button was pressed. The player hides the popup until playback leaves its time window."
             }
           ],
           "attributes": [
@@ -1116,66 +875,48 @@
               "type": {
                 "text": "string"
               },
-              "description": "The unique interaction ID.",
+              "description": "Required: a whole number as text (`0`, `1`, `2`, …), unique within the player. Give popups ids in time order: the editor labels markers id + 1, and WebVTT cues use `interaction-<id>`.",
               "name": "id"
             },
             {
-              "name": "tabIndex",
+              "name": "starttime",
               "type": {
                 "text": "number"
               },
-              "default": "-1",
-              "description": "The tab index of the component.",
-              "fieldName": "tabIndex"
-            },
-            {
-              "name": "startTime",
-              "type": {
-                "text": "number"
-              },
-              "description": "The interaction start time in seconds.",
+              "description": "Required: when the popup appears, in seconds from the start of the media (decimals allowed; 90 is 1:30), not mm:ss.",
               "fieldName": "startTime"
             },
             {
-              "name": "endTime",
+              "name": "endtime",
               "type": {
                 "text": "number"
               },
-              "description": "The interaction end time in seconds.",
+              "description": "Required: when the popup disappears, in seconds, at least 2 s after `starttime`: the player reads the time only a few times a\nsecond (Spotify less often), so a shorter window can pass unseen, without popup or pause. The editor gives new popups 5 s.\nA paused popup stays until playback resumes past this time.",
               "fieldName": "endTime"
             },
             {
-              "name": "noInitialPause",
+              "name": "noinitialpause",
               "type": {
                 "text": "boolean"
               },
               "default": "false",
-              "description": "Whether the interaction should pause the video when shown.",
+              "description": "Keeps the media playing when the popup appears. Without it the popup pauses the media each time playback enters its time window. Use it for captions or notes.",
               "fieldName": "noInitialPause"
             },
             {
-              "name": "hasPaused",
-              "type": {
-                "text": "boolean"
-              },
-              "default": "false",
-              "description": "Whether the interaction has already paused the video.",
-              "fieldName": "hasPaused"
-            },
-            {
-              "name": "posX",
+              "name": "posx",
               "type": {
                 "text": "number"
               },
-              "description": "The x position of the interaction as a percentage of the video width.",
+              "description": "Required: the popup's left edge in percent (0-100) of the player width. With landscape media keep `posx` + `width`/8 at most 100. New popups get 25.",
               "fieldName": "posX"
             },
             {
-              "name": "posY",
+              "name": "posy",
               "type": {
                 "text": "number"
               },
-              "description": "The y position of the interaction as a percentage of the video height.",
+              "description": "Required: the popup's top edge in percent (0-100) of the player height. With 16:9 media keep `posy` + `height`/4.5 at most 100. New popups get 25.",
               "fieldName": "posY"
             },
             {
@@ -1183,7 +924,7 @@
               "type": {
                 "text": "number"
               },
-              "description": "The width of the interaction in pixels.",
+              "description": "Required: the popup's width in px on a player 800 px wide (800 px high for portrait media); it scales with the real player. At least 10. New popups get half the player, 400 with landscape media.",
               "fieldName": "width"
             },
             {
@@ -1191,7 +932,7 @@
               "type": {
                 "text": "number"
               },
-              "description": "The height of the interaction in pixels.",
+              "description": "Required: the popup's height in px on the same scale, where a 16:9 player is 450 high. At least 10. New popups get 225.",
               "fieldName": "height"
             },
             {
@@ -1200,42 +941,8 @@
                 "text": "string | undefined"
               },
               "default": "undefined",
-              "description": "The background color of the interaction overlay.",
+              "description": "CSS color of the popup box, such as `#fff3cd` or `lightyellow`. White by default.",
               "fieldName": "backgroundColor"
-            },
-            {
-              "name": "parentWidth",
-              "type": {
-                "text": "number"
-              },
-              "description": "The width of the parent video player.",
-              "fieldName": "parentWidth"
-            },
-            {
-              "name": "parentHeight",
-              "type": {
-                "text": "number"
-              },
-              "description": "The height of the parent video player.",
-              "fieldName": "parentHeight"
-            },
-            {
-              "name": "videoBaseWidth",
-              "type": {
-                "text": "number"
-              },
-              "default": "800",
-              "description": "The video width in non-full-screen mode.",
-              "fieldName": "videoBaseWidth"
-            },
-            {
-              "name": "videoBaseHeight",
-              "type": {
-                "text": "number"
-              },
-              "default": "450",
-              "description": "The video height in non-full-screen mode.",
-              "fieldName": "videoBaseHeight"
             }
           ],
           "superclass": {

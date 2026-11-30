@@ -188,6 +188,7 @@
       "default": "./dist/widgets/webwriter-video-interaction.*"
     },
     "./snippets/Mondlandung.html": "./snippets/Mondlandung.html",
+    "./schemas/*": "./schemas/*",
     "./tests/data.*": {
       "source": "./tests/data.test.ts",
       "default": "./dist/tests/data.*"

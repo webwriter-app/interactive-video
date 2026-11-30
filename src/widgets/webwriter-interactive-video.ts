@@ -44,22 +44,19 @@ type AuthoredData = {
 };
 
 /**
- * An audio or video player to which authors add interactions: popups that appear at a given time and pause the media, and chapters.
- * The media is a file (stored as base64 in the widget's JSON data block, together with its details, the waveform and the chapters)
- * or a link to YouTube, Vimeo, TikTok, Spotify or a direct file. The player libraries for each kind of source are loaded when it is first used.
- * Interactions are `webwriter-video-interaction` children; keys the data block does not know are kept.
- * Space and K play and pause, F toggles fullscreen, M mutes, the arrow keys change volume and skip 5 s, J and L skip 10 s, C opens the chapters.
- * Interaction and chapter markers on the progress bar are buttons; in edit mode the arrow keys on an interaction marker move its start time by 1 s, and a pointer drag moves it too.
- * The layout follows the container width (300 to 2100 px) and the controls collapse when it is narrow. The accent of the sliders and markers follows `--ww-theme-accent-1`, the font `--ww-font-family`.
- * On paper the media and its controls are replaced by the title, the chapters and the interactions with their time spans.
+ * A video or audio player with chapters and timed popups that pause the media.
+ * Use it to pause a recording for a question or an explanation, or to split a long recording into chapters.
+ * Set the media with `video-url`. Each popup is a `webwriter-video-interaction` child holding flow content (text, images, other widgets).
+ * The chapters go in the data block, a `<script type="application/json" slot="data">` child.
  *
- * Conversions: a `video` or `audio` element with a source becomes the media of a new widget, and a media file or direct link becomes a `video` or `audio` element (interactions and chapters are dropped).
- * WebVTT (`.vtt`, `text/vtt`) holds the chapters as cues and the interactions as cues `interaction-<id>` with the text of their content; formatting, images and position are dropped.
- * An import replaces the chapters, retimes the interactions with the same id and adds the other cues as new interactions.
- * Signals: `time` (number, seconds) and `chapter` (string, title of the current chapter). The widget takes no effects.
- *
+ * @data {schemas/video.schema.json} - The chapters, details of the media, an imported media file and an audio waveform.
+ * @data {schemas/chapter-seed.schema.json} script[type="application/json"][slot="data"][data-video-chapters] - Snippets only: chapters that the widget moves into its data block once, then removes the block.
+ * @slot - The popups: `webwriter-video-interaction` elements, in any order. The editor allows no other children besides the data block.
  * @part video - The area that holds the media and the interactions.
  * @part controls - The progress bar and the control bar.
+ * @cssprop --ww-theme-accent-1 - Accent color of the sliders, markers and focus outlines.
+ * @cssprop --ww-font-family - Font of the player and its popups.
+ * @cssprop --ww-text-color - Text color of the printed version.
  */
 @customElement("webwriter-interactive-video")
 export class WebwriterInteractiveVideo extends LitElementWw {
@@ -85,6 +82,14 @@ export class WebwriterInteractiveVideo extends LitElementWw {
     "hide-interactions": { type: "boolean" as const, group: "playback", label: (widget: Labelled) => widget.msg("Hide interactions") },
     "hide-chapters": { type: "boolean" as const, group: "playback", label: (widget: Labelled) => widget.msg("Hide chapters") },
     "disable-playback-rate-change": { type: "boolean" as const, group: "playback", label: (widget: Labelled) => widget.msg("Disable playback rate changes") },
+  };
+
+  /** Signals that other widgets read as `#id[name]`. They follow the reader's playback and are not stored in the document. */
+  static signals = {
+    /** The playback position in seconds, updated while the media plays and after a seek; 0 before the media loads. */
+    time: { shape: "number", label: "Playback time" },
+    /** The title of the chapter at the playback position; an empty string before the first chapter starts, without chapters, or with `hide-chapters`. */
+    chapter: { shape: "string", label: "Current chapter" },
   };
 
   static convertFrom = { video: loadMediaElement, audio: loadMediaElement, ".vtt": importWebVtt, "text/vtt": importWebVtt };
@@ -149,7 +154,7 @@ export class WebwriterInteractiveVideo extends LitElementWw {
   readonly interactions = new InteractionsController(this);
   readonly loading = new LoadingController(this);
   readonly playback = new PlaybackController(this);
-  /** Read-only values for other widgets, see the class description. */
+  /** @internal The readable signals that `static signals` declares. */
   readonly signals = this.playback.signals;
 
   /** The context for the interactive video component, containing all widget data in a JSON object. */
@@ -178,37 +183,37 @@ export class WebwriterInteractiveVideo extends LitElementWw {
 
   /** CONTEXT: Teacher Options */
 
-  /** Whether interactions should be shown */
+  /** Hides the popups: the media plays through without showing or pausing for any interaction. Their markers stay on the progress bar. Off by default. */
   @property({ type: Boolean, attribute: "hide-interactions", reflect: true })
   accessor hideInteractions: boolean = false;
 
-  /** Whether the video has chapters and they should be shown */
+  /** Hides the chapters: no chapter markers, chapter button or list, and no chapters in print or in the `chapter` signal. The chapters stay in the data block. Off by default. */
   @property({ type: Boolean, attribute: "hide-chapters", reflect: true })
   accessor hideChapters: boolean = false;
 
-  /** Whether the user is allowed to change the playback rate */
+  /** Hides the playback speed menu, so that viewers cannot change the speed. Off by default. Spotify and TikTok media never have a speed menu, so they always play at normal speed. */
   @property({ type: Boolean, attribute: "disable-playback-rate-change", reflect: true })
   accessor disablePlaybackRateChange: boolean = false;
 
   /** CONTEXT: Video Properties */
 
-  /** Video file as a base64 string for offline storage. */
+  /** A media file imported in the editor, stored in the data block under `videoBase64`; it takes precedence over `video-url`. */
   @property({ type: String, attribute: false, state: true })
   accessor videoBase64: string = "";
 
-  /** Video URL for online playback. */
+  /** The media link: a YouTube, Vimeo or TikTok video, a Spotify track or episode (not an album, playlist or show), or a direct URL of a video or audio file whose server allows cross-origin requests and sends a `video/*` or `audio/*` type. Use the address or share link as the provider gives it, such as `https://www.youtube.com/watch?v=…`, `https://youtu.be/…` or `https://open.spotify.com/episode/…`; parameters such as a start time are ignored, and TikTok short links (`vm.tiktok.com`) do not work. */
   @property({ type: String, attribute: "video-url", reflect: true })
   accessor videoURL: string = "";
 
-  /** Indicates whether the video is currently loaded. */
+  /** @internal Whether the media has become playable; set by the player. */
   @property({ type: Boolean })
   accessor videoLoaded: boolean = false;
 
-  /** Type of the video source. */
+  /** Set by the widget from the source once it loads; authors leave it out. `youtube`, `vimeo`, `tiktok`, `spotify`: embeds; `htmlvideo`, `htmlaudio`: a file or direct link; `placeholder`: no media yet. */
   @property({ type: String, attribute: "video-type", reflect: true })
-  accessor videoType: string = "placeholder"; // "youtube", "vimeo", "spotify", "tiktok", "htmlvideo", "htmlaudio", "placeholder"
+  accessor videoType: "youtube" | "vimeo" | "spotify" | "tiktok" | "htmlvideo" | "htmlaudio" | "placeholder" = "placeholder";
 
-  /** Details of the video, such as title, author, and duration. */
+  /** The media's title, author and duration, stored in the data block under `videoDetails`. */
   @property({ type: Object, attribute: false, state: true })
   accessor videoDetails: { title: string; author: string; duration: number } = {
     title: "",
@@ -216,28 +221,28 @@ export class WebwriterInteractiveVideo extends LitElementWw {
     duration: 0,
   };
 
-  /** Waveform data for audio visualization generated by WaveSurfer.js. */
+  /** The waveform of an audio file, which the widget computes and stores in the data block under `waveformData`. */
   @property({ type: Array, attribute: false, state: true })
   accessor waveformData: number[][] | null = null;
   /** CONTEXT: Chapter Properties */
 
-  /** Contains the current chapter configuration as an object. */
+  /** The chapters, stored in the data block under `chapterConfig`. */
   @property({ type: Array, attribute: false, state: true })
   accessor chapterConfig: Chapter[] = [];
   /** CONTEXT: Interaction Properties */
 
-  /** Contains the ID of the selected interaction. */
+  /** @internal The `id` (as a number) of the selected interaction, or -1. */
   @property({ type: Number })
   accessor selectedInteractionId: number = -1;
 
-  /** The list of video interaction elements slotted into the component. */
+  /** The popups: the `webwriter-video-interaction` children. */
   @queryAssignedElements({
     flatten: true,
     selector: "webwriter-video-interaction",
   })
   accessor videoInteractions: WebwriterVideoInteraction[];
 
-  /** The tab index of the component. */
+  /** @internal The widget keeps its own `tabindex` of -1. */
   @property({ type: Number, attribute: true, reflect: true })
   accessor tabIndex = -1;
 
@@ -359,6 +364,7 @@ export class WebwriterInteractiveVideo extends LitElementWw {
     if ((changed.has("chapterConfig") || changed.has("hideChapters")) && this.videoPlayer) this.playback.publishTime(this.videoPlayer.currentTime);
   }
 
+  /** Stores the first video or audio file as the media (in `videoBase64`) and clears `video-url`. The drawer action "Import media file". */
   async importMedia(files: File[]): Promise<void> {
     const file = files[0];
     if (!file || (!file.type.startsWith("video/") && !file.type.startsWith("audio/"))) return;
@@ -375,6 +381,7 @@ export class WebwriterInteractiveVideo extends LitElementWw {
     this.updateContext();
   }
 
+  /** Removes the media and keeps the interactions and chapters. The drawer action "Remove media". */
   removeMedia(): void { this.clearVideo(false); }
 
   /** Player keys, see `static actions`. */
@@ -389,8 +396,10 @@ export class WebwriterInteractiveVideo extends LitElementWw {
   skipBackwardLong(): void { this.playback.skip(-10); }
   toggleChapters(): void { this.toggleChaptersDrawer(); }
 
+  /** Starts playback. */
   playVideo() { this.playback.play(); }
 
+  /** Pauses playback. */
   pauseVideo() {
     this.playback.pause();
   }
@@ -406,6 +415,7 @@ export class WebwriterInteractiveVideo extends LitElementWw {
     this.requestUpdate();
   }
 
+  /** Places the interaction markers on the progress bar again, after a change of times or of the media's duration. */
   updateBaublePositions() {
     this.interactionsProgressBar?.updateBaublePositions();
   }

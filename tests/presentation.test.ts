@@ -66,6 +66,17 @@ for (const edit of [false, true]) describe(`<webwriter-interactive-video> input 
     await until(() => !container.hidden, "the popup to open when the player returns");
   });
 
+  it("lets a popup pause again after a time update outside its window that repeats the last time", async function () {
+    const interaction = w.videoInteractions[0];
+    w.videoPlayer.currentTime = 0;
+    await until(() => w.lastTimeUpdate === 0, "the player to report the start");
+    // A seek to 0 that replaced an unfinished seek reports the time that was reported last.
+    interaction.hasPaused = true;
+    w.shadowRoot.querySelector("video-player").dispatchEvent(new Event("timeupdate"));
+    await settle(w);
+    assert.isFalse(interaction.hasPaused);
+  });
+
   it("chapter markers are buttons that jump to the chapter", async function () {
     const [mark] = marks(w);
     assert.equal(mark.tagName, "BUTTON");
