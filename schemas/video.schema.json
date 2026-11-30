@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cdn.jsdelivr.net/npm/@webwriter/interactive-video@4/schemas/video.schema.json",
+  "title": "Interactive video data",
+  "description": "The data block of <webwriter-interactive-video>: the chapters, details of the media, an imported media file and an audio waveform. Every key is optional, a key of the wrong type is ignored, and unknown keys are kept. The widget writes the four keys back on every change. The media link is the video-url attribute and the popups are child elements, so neither is in here; written markup usually needs only chapterConfig.",
+  "type": "object",
+  "properties": {
+    "chapterConfig": {
+      "description": "The chapters, sorted by startTime: the current chapter is the last one that has started. Start the first at 0; the editor keeps the first chapter at 0 and does not delete it. When this is empty or missing, the widget adds one chapter at 0 once the media loads.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/chapter" },
+      "examples": [
+        [
+          { "title": "Introduction", "startTime": 0 },
+          { "title": "The experiment", "startTime": 95 }
+        ]
+      ]
+    },
+    "videoDetails": {
+      "description": "Details of the media, which the widget fills in: the file name of an imported file, the provider's title and author for an embed, and the duration once it is known.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "description": "Title of the media, printed above the chapters and used to name a WebVTT export. An embed replaces it with the provider's title when it loads.",
+          "type": "string"
+        },
+        "author": {
+          "description": "Author or channel, as the provider reports it. Not shown.",
+          "type": "string"
+        },
+        "duration": {
+          "description": "Length of the media in whole seconds, 0 while unknown. Used only while the player does not report a duration itself.",
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "videoBase64": {
+      "description": "A media file imported in the editor (\"Import media file\"), as a data URL of a video or audio type, or an empty string for none. It takes precedence over video-url. Leave it empty in written markup and use video-url: the whole file is stored in, and saved with, this block.",
+      "type": "string",
+      "pattern": "^(data:(video|audio)/|$)",
+      "examples": ["", "data:video/webm;base64,…"]
+    },
+    "waveformData": {
+      "description": "The waveform of an audio file or direct audio link, which the widget computes on the first load and stores so that it can draw it at once later: one array (one channel) of up to 24000 peak amplitudes with two decimals. null or missing: it is computed again. Never write it by hand.",
+      "type": ["array", "null"],
+      "items": {
+        "type": "array",
+        "items": { "type": "number", "minimum": -1, "maximum": 1 }
+      }
+    }
+  },
+  "$defs": {
+    "chapter": {
+      "description": "A chapter: a marker on the progress bar and an entry in the chapter list.",
+      "type": "object",
+      "required": ["title", "startTime"],
+      "properties": {
+        "title": {
+          "description": "Plain-text title, shown in the control bar while the chapter plays, in the chapter list and in print, and published as the chapter signal.",
+          "type": "string",
+          "examples": ["Introduction"]
+        },
+        "startTime": {
+          "description": "Start in seconds from the beginning of the media, decimals allowed (95 is 1:35), not mm:ss.",
+          "type": "number",
+          "minimum": 0,
+          "examples": [0, 95]
+        }
+      }
+    }
+  }
+}

@@ -31,14 +31,19 @@ function arrowDelta(e: KeyboardEvent): { x: number; y: number } | null {
 }
 
 /**
- * `webwriter-video-interaction` is a custom element that represents an interaction in a `replace` interaction.
- * It extends `LitElementWw` and provides a slot for content insertion.
- * In edit mode the grip at the top moves the popup with a pointer or the arrow keys (1 %, or 5 % with Shift).
- * Closing a popup dismisses it for its current time window. Its timeline marker opens it again.
- * On paper the popup is printed as a block with its time span.
+ * A timed popup, only used as a child of `webwriter-interactive-video`.
+ * It appears over the player from `starttime` to `endtime`, at `posx`/`posy` with `width`/`height`, and holds flow content such as paragraphs, lists, images or another widget.
+ * An empty popup gets an empty paragraph.
+ * In edit mode the grip at the top moves it with a pointer or the arrow keys (1 %, or 5 % with Shift).
+ * Closing a popup dismisses it for its current time window; its timeline marker opens it again.
+ * On paper it is printed as a block with its time span.
  *
- * @attr {string} id - The unique interaction ID.
+ * @attr {string} id - Required: a whole number as text (`0`, `1`, `2`, …), unique within the player. Give popups ids in time order: the editor labels markers id + 1, and WebVTT cues use `interaction-<id>`.
+ * @slot - The popup's content: flow content such as paragraphs, lists, images or another widget. It scrolls when it is taller than the popup.
  * @part interaction - The popup box.
+ * @fires interactionClicked - The visible popup was clicked; `detail.id` is its `id`. The player selects it.
+ * @fires interactionClosed - The close button was pressed. The player hides the popup until playback leaves its time window.
+ * @fires positionChanged - The popup was moved in edit mode; `detail.id` is its `id`.
  */
 @customElement("webwriter-video-interaction")
 export class WebwriterVideoInteraction extends LitElementWw {
@@ -84,59 +89,63 @@ export class WebwriterVideoInteraction extends LitElementWw {
   public readonly msg = this.localize.msg;
   readonly #permissions = new Permissions(this);
 
-  /** The tab index of the component. */
+  /** @internal The popup keeps its own `tabindex` of -1. */
   @property({ type: Number, attribute: true, reflect: true })
   accessor tabIndex = -1;
 
-  /** The interaction start time in seconds. */
+  /** Required: when the popup appears, in seconds from the start of the media (decimals allowed; 90 is 1:30), not mm:ss. */
   @property({ type: Number, attribute: true, reflect: true })
   accessor startTime: number;
 
-  /** The interaction end time in seconds. */
+  /**
+   * Required: when the popup disappears, in seconds, at least 2 s after `starttime`: the player reads the time only a few times a
+   * second (Spotify less often), so a shorter window can pass unseen, without popup or pause. The editor gives new popups 5 s.
+   * A paused popup stays until playback resumes past this time.
+   */
   @property({ type: Number, attribute: true, reflect: true })
   accessor endTime: number;
 
-  /** Whether the interaction should pause the video when shown. */
+  /** Keeps the media playing when the popup appears. Without it the popup pauses the media each time playback enters its time window. Use it for captions or notes. */
   @property({ type: Boolean, attribute: true, reflect: true })
   accessor noInitialPause = false;
 
-  /** Whether the interaction has already paused the video. */
+  /** @internal Whether the popup has paused the media in its current time window. */
   @property({ type: Boolean })
   accessor hasPaused = false;
 
-  /** The x position of the interaction as a percentage of the video width. */
+  /** Required: the popup's left edge in percent (0-100) of the player width. With landscape media keep `posx` + `width`/8 at most 100. New popups get 25. */
   @property({ type: Number, attribute: true, reflect: true })
   accessor posX: number;
 
-  /** The y position of the interaction as a percentage of the video height. */
+  /** Required: the popup's top edge in percent (0-100) of the player height. With 16:9 media keep `posy` + `height`/4.5 at most 100. New popups get 25. */
   @property({ type: Number, attribute: true, reflect: true })
   accessor posY: number;
 
-  /** The width of the interaction in pixels. */
+  /** Required: the popup's width in px on a player 800 px wide (800 px high for portrait media); it scales with the real player. At least 10. New popups get half the player, 400 with landscape media. */
   @property({ type: Number, attribute: true, reflect: true })
   accessor width: number;
 
-  /** The height of the interaction in pixels. */
+  /** Required: the popup's height in px on the same scale, where a 16:9 player is 450 high. At least 10. New popups get 225. */
   @property({ type: Number, attribute: true, reflect: true })
   accessor height: number;
 
-  /** The background color of the interaction overlay. */
+  /** CSS color of the popup box, such as `#fff3cd` or `lightyellow`. White by default. */
   @property({ type: String, attribute: "background-color", reflect: true })
   accessor backgroundColor: string | undefined = undefined;
 
-  /** The width of the parent video player. */
+  /** @internal The current width of the player area, set by the player. */
   @property({ type: Number, attribute: true })
   accessor parentWidth: number;
 
-  /** The height of the parent video player. */
+  /** @internal The current height of the player area, set by the player. */
   @property({ type: Number, attribute: true })
   accessor parentHeight: number;
 
-  /** The video width in non-full-screen mode. */
+  /** @internal The width of the scale that `width` and `height` refer to (800 for landscape media), set by the player. */
   @property({ type: Number, attribute: true })
   accessor videoBaseWidth = 800;
 
-  /** The video height in non-full-screen mode. */
+  /** @internal The height of the scale that `width` and `height` refer to (450 for 16:9 media), set by the player. */
   @property({ type: Number, attribute: true })
   accessor videoBaseHeight = 450;
 
@@ -168,6 +177,7 @@ export class WebwriterVideoInteraction extends LitElementWw {
     this.append(this.ownerDocument.createElement("p"));
   }
 
+  /** Removes the popup from its player. The drawer action "Delete interaction". */
   deleteInteraction(): void {
     if (!this.isConnected) return;
     const video = this.closest("webwriter-interactive-video") as

@@ -91,4 +91,22 @@ describe("<webwriter-interactive-video> data block", function () {
   });
 });
 
+describe("Mondlandung snippet", function () {
+  it("uses only authored attributes on its widgets, without editor or runtime ones", function () {
+    const template = document.createElement("template");
+    template.innerHTML = snippet;
+    const authored: Record<string, string[]> = {
+      "webwriter-interactive-video": ["id", "video-url", "video-type", "hide-interactions", "hide-chapters", "disable-playback-rate-change"],
+      "webwriter-video-interaction": ["id", "starttime", "endtime", "noinitialpause", "posx", "posy", "width", "height", "background-color"],
+    };
+    for (const [tag, names] of Object.entries(authored)) {
+      const elements = [...template.content.querySelectorAll(tag)];
+      assert.isNotEmpty(elements, tag);
+      for (const element of elements) {
+        assert.deepEqual(element.getAttributeNames().filter((name) => !names.includes(name)), [], `${tag}#${element.id}`);
+      }
+    }
+  });
+});
+
 mocha.run();

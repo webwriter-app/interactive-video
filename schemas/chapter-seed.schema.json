@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cdn.jsdelivr.net/npm/@webwriter/interactive-video@4/schemas/chapter-seed.schema.json",
+  "title": "Interactive video chapter seed",
+  "description": "A second block for snippets whose data block holds a media file: it keeps the chapters apart, so that snippet translation can key their titles. When the widget connects, it replaces the chapters of its data block with these and removes this block. A block without a chapterConfig array is ignored and stays; other keys are dropped with the block. Written markup puts the chapters in the data block instead.",
+  "type": "object",
+  "required": ["chapterConfig"],
+  "properties": {
+    "chapterConfig": {
+      "description": "The chapters, as chapterConfig in the data block: sorted by startTime, the first at 0.",
+      "type": "array",
+      "items": {
+        "description": "A chapter.",
+        "type": "object",
+        "required": ["title", "startTime"],
+        "properties": {
+          "title": {
+            "description": "Plain-text title of the chapter.",
+            "type": "string"
+          },
+          "startTime": {
+            "description": "Start in seconds from the beginning of the media, decimals allowed, not mm:ss.",
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  }
+}

@@ -148,6 +148,16 @@ describe("<webwriter-interactive-video> signals", function () {
     await until(() => chapter.get() === "Start", "the first chapter");
   });
 
+  it("declares the signals it publishes, with the shapes of their values", async function () {
+    const w: any = await mount();
+    const declared = (Widget as any).signals;
+    assert.deepEqual(Object.keys(declared).sort(), Object.keys(w.signals).sort());
+    assert.equal(declared.time.shape, "number");
+    assert.isNumber(w.signals.time.get());
+    assert.equal(declared.chapter.shape, "string");
+    assert.isString(w.signals.chapter.get());
+  });
+
   it("updates the chapter signal when chapters or visibility change while paused", async function () {
     const w: any = await mount();
     w.chapterConfig = [{ title: "Renamed", startTime: 0 }];
