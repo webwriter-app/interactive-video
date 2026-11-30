@@ -1,6 +1,6 @@
 <!-- webwriter:metadata:start -->
-# Interactive Video (`@webwriter/interactive-video@4.1.3`)
-[License: MIT](LICENSE) · Version 4.1.3 · `npm install @webwriter/interactive-video`
+# Interactive Video (`@webwriter/interactive-video@4.2.0`)
+[License: MIT](LICENSE) · Version 4.2.0 · `npm install @webwriter/interactive-video`
 
 Add interactive popups to audio and video content. Supports several providers (YouTube, Vimeo, TikTok, direct links).
 <!-- webwriter:metadata:end -->
