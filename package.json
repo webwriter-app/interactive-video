@@ -1,6 +1,6 @@
 {
   "name": "@webwriter/interactive-video",
-  "version": "4.2.0",
+  "version": "4.2.1",
   "description": "Add interactive popups to audio and video content. Supports several providers (YouTube, Vimeo, TikTok, direct links).",
   "repository": "https://github.com/webwriter-app/interactive-video",
   "keywords": [
