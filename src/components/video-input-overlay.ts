@@ -1,3 +1,4 @@
+import { readMediaFile } from "./media-file";
 import { widgetMsg } from "@webwriter/lit/localize";
 import { html } from "lit";
 
@@ -10,7 +11,7 @@ import SlDialog from "@shoelace-style/shoelace/dist/components/dialog/dialog.com
 import SlInput from "@shoelace-style/shoelace/dist/components/input/input.component.js";
 import SlIcon from "@shoelace-style/shoelace/dist/components/icon/icon.component.js";
 import SlButton from "@shoelace-style/shoelace/dist/components/button/button.component.js";
-import "@shoelace-style/shoelace/dist/themes/light.css";
+import "@webwriter/lit/shoelace.css";
 
 //Tabler
 import worldWWW from "@tabler/icons/outline/world-www.svg";
@@ -36,7 +37,7 @@ export class VideoInputOverlay extends LitElementWw {
   accessor errorMessage: (() => string) | undefined = undefined;
 
   @state()
-  private accessor fileError: (() => string) | undefined = undefined;
+  private accessor fileError: string | undefined = undefined;
 
   @query("#url-input")
   private accessor urlInput: SlInput;
@@ -131,17 +132,17 @@ export class VideoInputOverlay extends LitElementWw {
       >
         <sl-icon slot="prefix" src=${file}></sl-icon>
         ${this.msg("Select video or audio file")}
-        <input
-          name="fileInput"
-          id="fileInput"
-          type="file"
-          accept=${supportedTypes.join(",")}
-          @change=${this.handleFileInput}
-          style="display: none;"
-        />
       </sl-button>
-
-      <p style="color: lightgray">${this.msg("or")}</p>
+      <input
+        name="fileInput"
+        id="fileInput"
+        type="file"
+        accept=${supportedTypes.join(",")}
+        @change=${this.handleFileInput}
+        hidden
+      />
+      ${this.fileError ? html`<p role="alert">${this.fileError}</p>` : null}
+      <p>${this.msg("or")}</p>
       <sl-input
         id="url-input"
         placeholder=${this.msg("Enter video or audio URL")}
@@ -201,12 +202,7 @@ export class VideoInputOverlay extends LitElementWw {
   };
 
   triggerFileInput() {
-    const fileInput =
-      this.shadowRoot?.getElementById("fileInput") ||
-      document.getElementById("fileInput");
-    if (fileInput) {
-      fileInput.click();
-    }
+    this.shadowRoot?.getElementById("fileInput")?.click();
   }
 
   /**
@@ -241,7 +237,8 @@ export class VideoInputOverlay extends LitElementWw {
     const fileInput = e.target as HTMLInputElement;
     const file = fileInput.files?.[0];
     if (file) {
-      this.handleFile(file);
+      fileInput.value = "";
+      void this.handleFile(file);
     }
   }
 
@@ -249,34 +246,23 @@ export class VideoInputOverlay extends LitElementWw {
    * Handles the selected file and reads its contents as a data URL.
    * @param file - The file to be handled.
    */
-  handleFile(file: File) {
-    if (supportedTypes.includes(file.type)) {
-      this.fileError = undefined;
-      const reader = new FileReader();
+  async handleFile(file: File) {
+    const request = ++this.#fileRequest;
+    this.fileError = undefined;
+    try {
+      const src = await readMediaFile(this, file, this.msg);
+      if (request !== this.#fileRequest || !this.isConnected || !this.#permissions.editing) return;
+      this.dispatchEvent(new CustomEvent("setupVideoBase64", { detail: { src }, bubbles: true, composed: true }));
+    } catch (error) {
+      if (request === this.#fileRequest && this.isConnected) this.fileError = (error as Error).message;
+    }
+  }
 
-      reader.onload = (e: ProgressEvent<FileReader>) => {
-        const result = e.target?.result as string;
-        if (result) {
-          this.dispatchEvent(
-            new CustomEvent("setupVideoBase64", {
-              detail: { src: result },
-              bubbles: true,
-              composed: true,
-            })
-          );
-        }
-      };
-      reader.onerror = (error) => {
-        console.error("Error reading file:", error);
-        this.fileError = () => this.msg("This file could not be read. Please try again or choose a different file.");
-      };
-      reader.readAsDataURL(file);
-    }
-    //
-    else {
-      console.error("Unsupported file type:", file.type);
-      this.fileError = () => this.msg("This file type isn't supported. Please choose an MP4 or WebM video, or an MP3, WAV, AAC, FLAC or OGG audio file.");
-    }
+  #fileRequest = 0;
+
+  disconnectedCallback() {
+    this.#fileRequest++;
+    super.disconnectedCallback();
   }
 
   /**
@@ -338,6 +324,7 @@ export class VideoInputOverlay extends LitElementWw {
   }
 
   private dispatchVideoURL(url: string) {
+    this.#fileRequest++;
     this.fileError = undefined;
     this.dispatchEvent(
       new CustomEvent("setupVideoURL", {

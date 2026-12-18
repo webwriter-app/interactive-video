@@ -1,6 +1,6 @@
 <!-- webwriter:metadata:start -->
-# Interactive Video (`@webwriter/interactive-video@4.2.0`)
-[License: MIT](LICENSE) · Version 4.2.0 · `npm install @webwriter/interactive-video`
+# Interactive Video (`@webwriter/interactive-video@4.3.0`)
+[License: MIT](LICENSE) · Version 4.3.0 · `npm install @webwriter/interactive-video`
 
 Add interactive popups to audio and video content. Supports several providers (YouTube, Vimeo, TikTok, direct links).
 <!-- webwriter:metadata:end -->
@@ -248,18 +248,18 @@ The chapters go in the data block, a `<script type="application/json" slot="data
 - `--ww-text-color`: Text color of the printed version.
 
 **Methods:**
-- `importMedia(files)`: Stores the first video or audio file as the media (in `videoBase64`) and clears `video-url`. The drawer action "Import media file".
+- `importMedia([file])`: Prepare the media before the editor applies the change in one undo step.
 - `removeMedia()`: Removes the media and keeps the interactions and chapters. The drawer action "Remove media".
-- `playPause()`: Player keys, see `static actions`.
+- `playPause()`: Plays or pauses the video using the shortcut declared in `options`.
 - `playVideo()`: Starts playback.
 - `pauseVideo()`: Pauses playback.
 - `updateContext()`: Writes the widget's state to its data block and renders it again.
 - `updateBaublePositions()`: Places the interaction markers on the progress bar again, after a change of times or of the media's duration.
 - `clearVideo(removeInteractions)`: Clears the media and resets the player; the interactions and chapters go with it unless asked to stay.
 
-**Other methods:** `toggleFullscreenByKey()`, `toggleMuteByKey()`, `volumeUp()`, `volumeDown()`, `skipForward()`, `skipBackward()`, `skipForwardLong()`, `skipBackwardLong()`, `toggleChapters()`
+**Other methods:** `importWebVtt([file])`, `exportWebVtt()`, `toggleFullscreenByKey()`, `toggleMuteByKey()`, `volumeUp()`, `volumeDown()`, `skipForward()`, `skipBackward()`, `skipForwardLong()`, `skipBackwardLong()`, `toggleChapters()`
 
-**Editing config:** `label: Interactive Video` · `draggable: false` · `definingAsContext: true` · `content: (webwriter-video-interaction)*` · `importFormats: .vtt, text/vtt` · `exportFormats: text/vtt`
+**Editing config:** `label: Interactive Video` · `draggable: false` · `definingAsContext: true` · `content: (webwriter-video-interaction)*`
 
 ## `WebwriterVideoInteraction` (`<webwriter-video-interaction>`)
 
@@ -302,7 +302,7 @@ On paper it is printed as a block with its time span.
 Markup from the package's snippets: the most complete example of each widget variant, and one from each snippet. `…` marks a data URL shortened to its media type. Copy the structure and attribute encoding, then replace the content.
 
 <details>
-<summary>Mondlandung: <code>&lt;webwriter-interactive-video&gt;</code></summary>
+<summary>Moon landing: <code>&lt;webwriter-interactive-video&gt;</code></summary>
 
 ```html
 <webwriter-interactive-video id="ww-931a4861-1c39-46e1-abb4-8ae23d30843a" video-type="htmlvideo"><script type="application/json" slot="data">{"videoBase64":"data:video/webm;base64,…","videoDetails":{"title":"","author":"","duration":61},"chapterConfig":[{"title":"Start","startTime":0},{"title":"Stepping down the ladder","startTime":35}]}</script>
@@ -320,10 +320,10 @@ Markup from the package's snippets: the most complete example of each widget var
 </details>
 
 ## Snippets
-Examples and templates that WebWriter inserts as they are: Mondlandung (`@webwriter/interactive-video/snippets/Mondlandung.html`).
+Examples and templates that WebWriter inserts as they are: Moon landing (`@webwriter/interactive-video/snippets/Mondlandung.html`).
 
 *Attributes configure a widget in HTML; properties, methods and events are its JavaScript API. Signals are values a widget publishes; a widget with an id publishes them as `#id[signal]`, which another widget's effect attribute reads. Editing config describes how [WebWriter](https://webwriter.app) treats the widget.*
 <!-- webwriter:reference:end -->
 
 ---
-*Generated with @webwriter/build@1.16.0*
+*Generated with @webwriter/build@2.0.0*

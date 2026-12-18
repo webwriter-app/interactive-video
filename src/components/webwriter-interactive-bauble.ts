@@ -4,7 +4,7 @@ import { widgetPermissions } from "@webwriter/lit/permissions";
 import { property } from "lit/decorators.js";
 
 import styles from "./webwriter-interactive-bauble.styles";
-import "@shoelace-style/shoelace/dist/themes/light.css";
+import "@webwriter/lit/shoelace.css";
 
 /**
  * `webwriter-interactive-bauble` is a custom element that represents a draggable bauble to display interactions on the progress bar.

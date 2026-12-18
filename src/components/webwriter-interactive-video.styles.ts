@@ -110,9 +110,7 @@ export default css`
 
   #progress-bar {
     width: calc(100% - 20px);
-    height: 6px !important; /* Force a consistent height */
-    min-height: 6px;
-    max-height: 6px;
+    min-block-size: 24px;
     --thumb-size: 18px;
     overflow: visible;
     --track-color-active: #e9e9e9;
@@ -122,11 +120,17 @@ export default css`
   }
 
   #progress-bar::part(base) {
-    height: 6px !important; /* Force a consistent height */
-    min-height: 6px;
-    max-height: 6px;
+    min-block-size: 24px;
     display: flex;
     align-items: center;
+  }
+
+  /* The thumb and track keep their visual size inside the larger hit area. */
+  #progress-bar::part(input) {
+    block-size: 24px;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 100% var(--track-height);
   }
 
   #progress-bar::part(form-control-label) {

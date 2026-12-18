@@ -1,6 +1,6 @@
 {
   "name": "@webwriter/interactive-video",
-  "version": "4.2.1",
+  "version": "4.3.0",
   "description": "Add interactive popups to audio and video content. Supports several providers (YouTube, Vimeo, TikTok, direct links).",
   "repository": "https://github.com/webwriter-app/interactive-video",
   "keywords": [
@@ -28,7 +28,6 @@
     "widget-allows-pointer-input",
     "widget-allows-keyboard-input",
     "widget-allows-touch-input",
-    "widget-has-content",
     "widget-convertible-to-video",
     "widget-convertible-to-audio",
     "widget-convertible-to-text/vtt",
@@ -39,9 +38,6 @@
     "widget-themeable",
     "widget-printable",
     "widget-stateful",
-    "widget-configurable",
-    "widget-reactive",
-    "widget-testable",
     "video",
     "audio",
     "interaction",
@@ -157,8 +153,8 @@
     "@lit/localize": "^0.12.2",
     "@shoelace-style/shoelace": "^2.20.1",
     "@tabler/icons": "^3.53.0",
-    "@webwriter/lit": "^3.4.0",
-    "@webwriter/widget": "^1.6.0",
+    "@webwriter/lit": "^4.0.0",
+    "@webwriter/widget": "^2.0.0",
     "lit": "^3.3.3",
     "spotify-audio-element": "^1.0.5",
     "tiktok-video-element": "^0.1.2",
@@ -170,7 +166,7 @@
     "@lit/localize-tools": "^0.8.2",
     "@types/chai": "^5.2.3",
     "@types/mocha": "^10.0.10",
-    "@webwriter/build": "^1.15.0",
+    "@webwriter/build": "^2.0.0",
     "chai": "^6.3.0",
     "mocha": "^12.0.3",
     "typescript": "^7.0.2"
@@ -256,14 +252,7 @@
     "./widgets/webwriter-interactive-video": {
       "draggable": false,
       "definingAsContext": true,
-      "content": "(webwriter-video-interaction)*",
-      "importFormats": [
-        ".vtt",
-        "text/vtt"
-      ],
-      "exportFormats": [
-        "text/vtt"
-      ]
+      "content": "(webwriter-video-interaction)*"
     }
   },
   "customElements": "custom-elements.json"

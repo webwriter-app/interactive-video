@@ -22,6 +22,13 @@ for (const edit of [false, true]) describe(`<webwriter-interactive-video> input 
   before(async function () { w = await mount(undefined, edit); await settle(w); });
   after(cleanup);
 
+  it("keeps the player and its popups in the sequential focus order", function () {
+    assert.isFalse(w.hasAttribute("tabindex"));
+    const interactions = w.querySelectorAll("webwriter-video-interaction");
+    assert.isAbove(interactions.length, 0);
+    for (const popup of interactions) assert.isFalse(popup.hasAttribute("tabindex"));
+  });
+
   it("interaction markers are focusable buttons with a name", function () {
     const [first] = baubles(w);
     assert.equal(first.getAttribute("role"), "button");
@@ -236,6 +243,11 @@ describe("<webwriter-interactive-video> theme", function () {
 
   it("the slider accent follows --ww-theme-accent-1", function () {
     assert.equal(getComputedStyle(w.shadowRoot.querySelector("#progress-bar")).getPropertyValue("--sl-color-primary-600").trim(), "rgb(200, 10, 20)");
+  });
+
+  it("keeps the seek control large enough to tap without enlarging the track", function () {
+    const input = w.shadowRoot.querySelector("#progress-bar").shadowRoot.querySelector('input[type="range"]');
+    assert.isAtLeast(input.getBoundingClientRect().height, 24);
   });
 
   it("the parts are exposed", function () {

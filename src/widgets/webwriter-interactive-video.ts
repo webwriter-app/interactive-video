@@ -1,7 +1,8 @@
+import { readMediaFile } from "../components/media-file";
+import { checkFileSize } from "@webwriter/widget/messages/shared";
 import { html, PropertyValues } from "lit";
 import { property, query, queryAssignedElements, state, customElement } from "lit/decorators.js";
 import { provide } from "@lit/context";
-import type { MsgFn } from "@lit/localize";
 import { LitElementWw } from "@webwriter/lit";
 import { jsonData } from "@webwriter/lit/data";
 import { localizer } from "@webwriter/lit/localize";
@@ -9,7 +10,7 @@ import { Permissions } from "@webwriter/lit/permissions";
 import { Shortcuts } from "@webwriter/lit/shortcuts";
 import { sourceLocale, targetLocales } from "../../localization/generated/locale-codes.js";
 
-import "@shoelace-style/shoelace/dist/themes/light.css";
+import "@webwriter/lit/shoelace.css";
 import SlButton from "@shoelace-style/shoelace/dist/components/button/button.component.js";
 import SlCheckbox from "@shoelace-style/shoelace/dist/components/checkbox/checkbox.component.js";
 import SlDialog from "@shoelace-style/shoelace/dist/components/dialog/dialog.component.js";
@@ -34,7 +35,6 @@ import { formatTime } from "../model/time-format";
 import "./webwriter-video-interaction";
 import type { WebwriterVideoInteraction } from "./webwriter-video-interaction";
 
-type Labelled = { msg: MsgFn };
 
 type AuthoredData = {
   videoBase64: string;
@@ -78,54 +78,55 @@ export class WebwriterInteractiveVideo extends LitElementWw {
     "video-player": VideoPlayer,
   };
 
-  static options = {
-    "hide-interactions": { type: "boolean" as const, group: "playback", label: (widget: Labelled) => widget.msg("Hide interactions") },
-    "hide-chapters": { type: "boolean" as const, group: "playback", label: (widget: Labelled) => widget.msg("Hide chapters") },
-    "disable-playback-rate-change": { type: "boolean" as const, group: "playback", label: (widget: Labelled) => widget.msg("Disable playback rate changes") },
+  get options() {
+    return {
+      importWebVtt: { type: "file" as const, accept: ".vtt,text/vtt", label: { _: "Import WebVTT", de: "WebVTT importieren" } },
+      exportWebVtt: { type: "button" as const, label: { _: "Export WebVTT", de: "WebVTT exportieren" } },
+      // Player keys. They have no button in the editor's drawer.
+      playPause: { type: "button" as const, hidden: true, shortcut: ["Space", "K"] },
+      toggleFullscreenByKey: { type: "button" as const, hidden: true, shortcut: "F" },
+      toggleMuteByKey: { type: "button" as const, hidden: true, shortcut: "M" },
+      volumeUp: { type: "button" as const, hidden: true, shortcut: "ArrowUp" },
+      volumeDown: { type: "button" as const, hidden: true, shortcut: "ArrowDown" },
+      skipForward: { type: "button" as const, hidden: true, shortcut: "ArrowRight" },
+      skipBackward: { type: "button" as const, hidden: true, shortcut: "ArrowLeft" },
+      skipForwardLong: { type: "button" as const, hidden: true, shortcut: "L" },
+      skipBackwardLong: { type: "button" as const, hidden: true, shortcut: "J" },
+      toggleChapters: { type: "button" as const, hidden: true, shortcut: "C" },
+      playback: {
+        label: this.msg("Playback"),
+        open: true,
+        controls: {
+          "hide-interactions": { type: "checkbox" as const, label: this.msg("Hide interactions") },
+          "hide-chapters": { type: "checkbox" as const, label: this.msg("Hide chapters") },
+          "disable-playback-rate-change": { type: "checkbox" as const, label: this.msg("Disable playback rate changes") },
+          importMedia: {
+            type: "file" as const, accept: "video/*,audio/*", multiple: false,
+            label: this.msg("Import media file"),
+            icon: "Upload",
+          },
+          removeMedia: {
+            type: "button" as const,
+            label: this.msg("Remove media"),
+            icon: "Delete",
+            intent: "danger" as const,
+            confirm: this.msg("Remove the current media and keep its interactions and chapters?"),
+          },
+        },
+      },
+    };
+  }
+
+  static conversions = {
+    video: { from: loadMediaElement, to: toVideoElement },
+    audio: { from: loadMediaElement, to: toAudioElement },
   };
+  async importWebVtt([file]: File[]) {
+    await checkFileSize(this, file);
+    return importWebVtt.call(this, file)
+  }
+  exportWebVtt() { return exportWebVtt.call(this) }
 
-  /** Signals that other widgets read as `#id[name]`. They follow the reader's playback and are not stored in the document. */
-  static signals = {
-    /** The playback position in seconds, updated while the media plays and after a seek; 0 before the media loads. */
-    time: { shape: "number", label: "Playback time" },
-    /** The title of the chapter at the playback position; an empty string before the first chapter starts, without chapters, or with `hide-chapters`. */
-    chapter: { shape: "string", label: "Current chapter" },
-  };
-
-  static convertFrom = { video: loadMediaElement, audio: loadMediaElement, ".vtt": importWebVtt, "text/vtt": importWebVtt };
-
-  static convertTo = { video: toVideoElement, audio: toAudioElement, "text/vtt": exportWebVtt };
-
-  static optionGroups = {
-    playback: { label: (widget: Labelled) => widget.msg("Playback"), collapsible: true, advanced: false },
-  };
-
-  static actions = {
-    importMedia: {
-      label: (widget: Labelled) => widget.msg("Import media file"),
-      group: "playback",
-      icon: "Upload",
-      input: { type: "file" as const, accept: "video/*,audio/*", multiple: false },
-    },
-    removeMedia: {
-      label: (widget: Labelled) => widget.msg("Remove media"),
-      group: "playback",
-      icon: "Delete",
-      intent: "danger" as const,
-      confirm: (widget: Labelled) => widget.msg("Remove the current media and keep its interactions and chapters?"),
-    },
-    // Player keys. They have no button in the editor's drawer.
-    playPause: { hidden: true, shortcut: ["Space", "K"] },
-    toggleFullscreenByKey: { hidden: true, shortcut: "F" },
-    toggleMuteByKey: { hidden: true, shortcut: "M" },
-    volumeUp: { hidden: true, shortcut: "ArrowUp" },
-    volumeDown: { hidden: true, shortcut: "ArrowDown" },
-    skipForward: { hidden: true, shortcut: "ArrowRight" },
-    skipBackward: { hidden: true, shortcut: "ArrowLeft" },
-    skipForwardLong: { hidden: true, shortcut: "L" },
-    skipBackwardLong: { hidden: true, shortcut: "J" },
-    toggleChapters: { hidden: true, shortcut: "C" },
-  };
 
   localize = localizer(this, {
     sourceLocale,
@@ -136,7 +137,7 @@ export class WebwriterInteractiveVideo extends LitElementWw {
   public readonly msg = this.localize.msg;
   /** Answers for the components in the shadow tree, so that they follow the editing mode. */
   readonly #permissions = new Permissions(this);
-  /** Runs the player keys declared as `shortcut` in `static actions`. */
+  /** Runs the player shortcuts declared in `options`. */
   readonly #shortcuts = new Shortcuts(this);
   /** The data block. It holds the media, its details, the waveform and the chapters; keys it does not know are kept. */
   readonly #data = jsonData<Partial<AuthoredData>>(this, {
@@ -154,8 +155,13 @@ export class WebwriterInteractiveVideo extends LitElementWw {
   readonly interactions = new InteractionsController(this);
   readonly loading = new LoadingController(this);
   readonly playback = new PlaybackController(this);
-  /** @internal The readable signals that `static signals` declares. */
-  readonly signals = this.playback.signals;
+  /** Signals that other widgets read as `#id[name]`. They follow the reader's playback and are not stored in the document. */
+  readonly signals = {
+    /** The playback position in seconds, updated while the media plays and after a seek; 0 before the media loads. */
+    time: { signal: this.playback.signals.time, shape: "number", label: "Playback time" },
+    /** The title of the chapter at the playback position; an empty string before the first chapter starts, without chapters, or with `hide-chapters`. */
+    chapter: { signal: this.playback.signals.chapter, shape: "string", label: "Current chapter" },
+  };
 
   /** The context for the interactive video component, containing all widget data in a JSON object. */
   @provide({
@@ -241,10 +247,6 @@ export class WebwriterInteractiveVideo extends LitElementWw {
     selector: "webwriter-video-interaction",
   })
   accessor videoInteractions: WebwriterVideoInteraction[];
-
-  /** @internal The widget keeps its own `tabindex` of -1. */
-  @property({ type: Number, attribute: true, reflect: true })
-  accessor tabIndex = -1;
 
   @state()
   private accessor volumeControlsVisible = true;
@@ -364,27 +366,23 @@ export class WebwriterInteractiveVideo extends LitElementWw {
     if ((changed.has("chapterConfig") || changed.has("hideChapters")) && this.videoPlayer) this.playback.publishTime(this.videoPlayer.currentTime);
   }
 
-  /** Stores the first video or audio file as the media (in `videoBase64`) and clears `video-url`. The drawer action "Import media file". */
-  async importMedia(files: File[]): Promise<void> {
-    const file = files[0];
-    if (!file || (!file.type.startsWith("video/") && !file.type.startsWith("audio/"))) return;
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onerror = () => reject(reader.error ?? new Error("Unable to read media file"));
-      reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Invalid media file"));
-      reader.readAsDataURL(file);
-    });
-    this.videoBase64 = dataUrl;
-    this.videoURL = "";
-    this.videoType = file.type.startsWith("audio/") ? "htmlaudio" : "htmlvideo";
-    this.videoDetails = { title: file.name, author: "", duration: 0 };
-    this.updateContext();
+  /** Prepare the media before the editor applies the change in one undo step. */
+  async importMedia([file]: File[]) {
+    if (!file) return;
+    const dataUrl = await readMediaFile(this, file, this.msg);
+    return () => {
+      this.videoURL = "";
+      this.videoType = file.type.startsWith("audio/") ? "htmlaudio" : "htmlvideo";
+      this.videoDetails = { title: file.name, author: "", duration: 0 };
+      this.loading.setupBase64(dataUrl);
+      this.updateContext();
+    };
   }
 
   /** Removes the media and keeps the interactions and chapters. The drawer action "Remove media". */
   removeMedia(): void { this.clearVideo(false); }
 
-  /** Player keys, see `static actions`. */
+  /** Plays or pauses the video using the shortcut declared in `options`. */
   playPause(): void { this.playback.toggle(); }
   toggleFullscreenByKey(): void { this.videoControlsBar?.handleFullscreenClick(); }
   toggleMuteByKey(): void { this.videoControlsBar?.handleMuteClick(); }
