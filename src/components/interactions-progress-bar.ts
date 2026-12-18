@@ -19,7 +19,7 @@ import SlMenu from "@shoelace-style/shoelace/dist/components/menu/menu.component
 import SlMenuItem from "@shoelace-style/shoelace/dist/components/menu-item/menu-item.component.js";
 import SlButton from "@shoelace-style/shoelace/dist/components/button/button.component.js";
 import SlIcon from "@shoelace-style/shoelace/dist/components/icon/icon.component.js";
-import "@shoelace-style/shoelace/dist/themes/light.css";
+import "@webwriter/lit/shoelace.css";
 import type { VideoPlayer } from "./video-player";
 
 import type { WebwriterInteractiveVideo } from "../widgets/webwriter-interactive-video";

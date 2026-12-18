@@ -4,10 +4,9 @@ import { customElement, property, query, state } from "lit/decorators.js";
 import { LitElementWw } from "@webwriter/lit";
 import { localizer } from "@webwriter/lit/localize";
 import { Permissions } from "@webwriter/lit/permissions";
-import type { MsgFn } from "@lit/localize";
 import { sourceLocale, targetLocales } from "../../localization/generated/locale-codes.js";
 
-import "@shoelace-style/shoelace/dist/themes/light.css";
+import "@webwriter/lit/shoelace.css";
 import SlIcon from "@shoelace-style/shoelace/dist/components/icon/icon.component.js";
 
 import x from "@tabler/icons/outline/x.svg";
@@ -16,7 +15,6 @@ import gripHorizontal from "@tabler/icons/outline/grip-horizontal.svg";
 import styles from "../components/webwriter-video-interaction.styles";
 import { formatTime } from "../model/time-format";
 
-type Labelled = { msg: MsgFn };
 
 /** The step of an arrow key, five times as large with Shift; null for other keys. */
 function arrowDelta(e: KeyboardEvent): { x: number; y: number } | null {
@@ -53,32 +51,43 @@ export class WebwriterVideoInteraction extends LitElementWw {
     "sl-icon": SlIcon,
   };
 
-  static options = {
-    startTime: { type: "number" as const, control: "duration" as const, min: 0, step: 0.1, group: "timing", label: (widget: Labelled) => widget.msg("Start time") },
-    endTime: { type: "number" as const, control: "duration" as const, min: 0, step: 0.1, group: "timing", label: (widget: Labelled) => widget.msg("End time") },
-    noInitialPause: { type: "boolean" as const, group: "timing", label: (widget: Labelled) => widget.msg("Do not pause when shown") },
-    posX: { type: "number" as const, group: "position", label: (widget: Labelled) => widget.msg("X position (%)"), min: 0, max: 100, step: 0.1, unit: "%" },
-    posY: { type: "number" as const, group: "position", label: (widget: Labelled) => widget.msg("Y position (%)"), min: 0, max: 100, step: 0.1, unit: "%" },
-    width: { type: "number" as const, group: "position", label: (widget: Labelled) => widget.msg("Width"), min: 10, step: 1, unit: "px" },
-    height: { type: "number" as const, group: "position", label: (widget: Labelled) => widget.msg("Height"), min: 10, step: 1, unit: "px" },
-    backgroundColor: { type: "color" as const, group: "appearance", label: (widget: Labelled) => widget.msg("Overlay color") },
-  };
-
-  static optionGroups = {
-    timing: { label: (widget: Labelled) => widget.msg("Interaction timing"), collapsible: true, advanced: false },
-    position: { label: (widget: Labelled) => widget.msg("Position and size"), collapsible: true, advanced: true },
-    appearance: { label: (widget: Labelled) => widget.msg("Appearance"), collapsible: true, advanced: true },
-  };
-
-  static actions = {
-    deleteInteraction: {
-      label: (widget: Labelled) => widget.msg("Delete interaction"),
-      group: "timing",
-      icon: "Delete",
-      intent: "danger" as const,
-      confirm: (widget: Labelled) => widget.msg("Delete this interaction?"),
-    },
-  };
+  get options() {
+    return {
+      timing: {
+        label: this.msg("Interaction timing"),
+        open: true,
+        controls: {
+          startTime: { type: "duration" as const, min: 0, step: 0.1, label: this.msg("Start time") },
+          endTime: { type: "duration" as const, min: 0, step: 0.1, label: this.msg("End time") },
+          noInitialPause: { type: "checkbox" as const, label: this.msg("Do not pause when shown") },
+          deleteInteraction: {
+            type: "button" as const,
+            label: this.msg("Delete interaction"),
+            icon: "Delete",
+            intent: "danger" as const,
+            confirm: this.msg("Delete this interaction?"),
+          },
+        },
+      },
+      position: {
+        label: this.msg("Position and size"),
+        open: false,
+        controls: {
+          posX: { type: "number" as const, label: this.msg("X position (%)"), min: 0, max: 100, step: 0.1, unit: "%" },
+          posY: { type: "number" as const, label: this.msg("Y position (%)"), min: 0, max: 100, step: 0.1, unit: "%" },
+          width: { type: "number" as const, label: this.msg("Width"), min: 10, step: 1, unit: "px" },
+          height: { type: "number" as const, label: this.msg("Height"), min: 10, step: 1, unit: "px" },
+        },
+      },
+      appearance: {
+        label: this.msg("Appearance"),
+        open: false,
+        controls: {
+          backgroundColor: { type: "color" as const, label: this.msg("Overlay color") },
+        },
+      },
+    };
+  }
 
   localize = localizer(this, {
     sourceLocale,
@@ -88,10 +97,6 @@ export class WebwriterVideoInteraction extends LitElementWw {
   });
   public readonly msg = this.localize.msg;
   readonly #permissions = new Permissions(this);
-
-  /** @internal The popup keeps its own `tabindex` of -1. */
-  @property({ type: Number, attribute: true, reflect: true })
-  accessor tabIndex = -1;
 
   /** Required: when the popup appears, in seconds from the start of the media (decimals allowed; 90 is 1:30), not mm:ss. */
   @property({ type: Number, attribute: true, reflect: true })

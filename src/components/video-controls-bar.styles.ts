@@ -81,6 +81,10 @@ export default css`
     transition: width 0.2s ease, opacity 0.2s ease, margin 0.2s ease;
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    #volume-slider { transition: none; }
+  }
+
   .volume-control.narrow {
     overflow: hidden;
   }
@@ -110,9 +114,7 @@ export default css`
   }
 
   #volume-slider {
-    height: 6px !important; /* Force a consistent height */
-    min-height: 6px;
-    max-height: 6px;
+    min-block-size: 24px;
     --thumb-size: 18px;
     overflow: visible;
     --track-color-active: #e9e9e9;
@@ -120,11 +122,17 @@ export default css`
   }
 
   #volume-slider::part(base) {
-    height: 6px !important; /* Force a consistent height */
-    min-height: 6px;
-    max-height: 6px;
+    min-block-size: 24px;
     display: flex;
     align-items: center;
+  }
+
+  /* The thumb and track keep their visual size inside the larger hit area. */
+  #volume-slider::part(input) {
+    block-size: 24px;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 100% var(--track-height);
   }
 
   #volume-slider::part(form-control-label) {

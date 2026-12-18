@@ -63,47 +63,32 @@
             {
               "kind": "field",
               "name": "options",
-              "type": {
-                "text": "object"
-              },
-              "static": true,
-              "default": "{ \"hide-interactions\": { type: \"boolean\" as const, group: \"playback\", label: (widget: Labelled) => widget.msg(\"Hide interactions\") }, \"hide-chapters\": { type: \"boolean\" as const, group: \"playback\", label: (widget: Labelled) => widget.msg(\"Hide chapters\") }, \"disable-playback-rate-change\": { type: \"boolean\" as const, group: \"playback\", label: (widget: Labelled) => widget.msg(\"Disable playback rate changes\") }, }"
+              "readonly": true
             },
             {
               "kind": "field",
-              "name": "convertFrom",
+              "name": "conversions",
               "type": {
                 "text": "object"
               },
               "static": true,
-              "default": "{ video: loadMediaElement, audio: loadMediaElement, \".vtt\": importWebVtt, \"text/vtt\": importWebVtt }"
+              "default": "{ video: { from: loadMediaElement, to: toVideoElement }, audio: { from: loadMediaElement, to: toAudioElement }, }"
             },
             {
-              "kind": "field",
-              "name": "convertTo",
-              "type": {
-                "text": "object"
-              },
-              "static": true,
-              "default": "{ video: toVideoElement, audio: toAudioElement, \"text/vtt\": exportWebVtt }"
+              "kind": "method",
+              "name": "importWebVtt",
+              "parameters": [
+                {
+                  "name": "[file]",
+                  "type": {
+                    "text": "File[]"
+                  }
+                }
+              ]
             },
             {
-              "kind": "field",
-              "name": "optionGroups",
-              "type": {
-                "text": "object"
-              },
-              "static": true,
-              "default": "{ playback: { label: (widget: Labelled) => widget.msg(\"Playback\"), collapsible: true, advanced: false }, }"
-            },
-            {
-              "kind": "field",
-              "name": "actions",
-              "type": {
-                "text": "object"
-              },
-              "static": true,
-              "default": "{ importMedia: { label: (widget: Labelled) => widget.msg(\"Import media file\"), group: \"playback\", icon: \"Upload\", input: { type: \"file\" as const, accept: \"video/*,audio/*\", multiple: false }, }, removeMedia: { label: (widget: Labelled) => widget.msg(\"Remove media\"), group: \"playback\", icon: \"Delete\", intent: \"danger\" as const, confirm: (widget: Labelled) => widget.msg(\"Remove the current media and keep its interactions and chapters?\"), }, // Player keys. They have no button in the editor's drawer. playPause: { hidden: true, shortcut: [\"Space\", \"K\"] }, toggleFullscreenByKey: { hidden: true, shortcut: \"F\" }, toggleMuteByKey: { hidden: true, shortcut: \"M\" }, volumeUp: { hidden: true, shortcut: \"ArrowUp\" }, volumeDown: { hidden: true, shortcut: \"ArrowDown\" }, skipForward: { hidden: true, shortcut: \"ArrowRight\" }, skipBackward: { hidden: true, shortcut: \"ArrowLeft\" }, skipForwardLong: { hidden: true, shortcut: \"L\" }, skipBackwardLong: { hidden: true, shortcut: \"J\" }, toggleChapters: { hidden: true, shortcut: \"C\" }, }"
+              "kind": "method",
+              "name": "exportWebVtt"
             },
             {
               "kind": "field",
@@ -307,20 +292,15 @@
             {
               "kind": "method",
               "name": "importMedia",
-              "return": {
-                "type": {
-                  "text": "Promise<void>"
-                }
-              },
               "parameters": [
                 {
-                  "name": "files",
+                  "name": "[file]",
                   "type": {
                     "text": "File[]"
                   }
                 }
               ],
-              "description": "Stores the first video or audio file as the media (in `videoBase64`) and clears `video-url`. The drawer action \"Import media file\"."
+              "description": "Prepare the media before the editor applies the change in one undo step."
             },
             {
               "kind": "method",
@@ -340,7 +320,7 @@
                   "text": "void"
                 }
               },
-              "description": "Player keys, see `static actions`."
+              "description": "Plays or pauses the video using the shortcut declared in `options`."
             },
             {
               "kind": "method",
@@ -720,29 +700,7 @@
             {
               "kind": "field",
               "name": "options",
-              "type": {
-                "text": "object"
-              },
-              "static": true,
-              "default": "{ startTime: { type: \"number\" as const, control: \"duration\" as const, min: 0, step: 0.1, group: \"timing\", label: (widget: Labelled) => widget.msg(\"Start time\") }, endTime: { type: \"number\" as const, control: \"duration\" as const, min: 0, step: 0.1, group: \"timing\", label: (widget: Labelled) => widget.msg(\"End time\") }, noInitialPause: { type: \"boolean\" as const, group: \"timing\", label: (widget: Labelled) => widget.msg(\"Do not pause when shown\") }, posX: { type: \"number\" as const, group: \"position\", label: (widget: Labelled) => widget.msg(\"X position (%)\"), min: 0, max: 100, step: 0.1, unit: \"%\" }, posY: { type: \"number\" as const, group: \"position\", label: (widget: Labelled) => widget.msg(\"Y position (%)\"), min: 0, max: 100, step: 0.1, unit: \"%\" }, width: { type: \"number\" as const, group: \"position\", label: (widget: Labelled) => widget.msg(\"Width\"), min: 10, step: 1, unit: \"px\" }, height: { type: \"number\" as const, group: \"position\", label: (widget: Labelled) => widget.msg(\"Height\"), min: 10, step: 1, unit: \"px\" }, backgroundColor: { type: \"color\" as const, group: \"appearance\", label: (widget: Labelled) => widget.msg(\"Overlay color\") }, }"
-            },
-            {
-              "kind": "field",
-              "name": "optionGroups",
-              "type": {
-                "text": "object"
-              },
-              "static": true,
-              "default": "{ timing: { label: (widget: Labelled) => widget.msg(\"Interaction timing\"), collapsible: true, advanced: false }, position: { label: (widget: Labelled) => widget.msg(\"Position and size\"), collapsible: true, advanced: true }, appearance: { label: (widget: Labelled) => widget.msg(\"Appearance\"), collapsible: true, advanced: true }, }"
-            },
-            {
-              "kind": "field",
-              "name": "actions",
-              "type": {
-                "text": "object"
-              },
-              "static": true,
-              "default": "{ deleteInteraction: { label: (widget: Labelled) => widget.msg(\"Delete interaction\"), group: \"timing\", icon: \"Delete\", intent: \"danger\" as const, confirm: (widget: Labelled) => widget.msg(\"Delete this interaction?\"), }, }"
+              "readonly": true
             },
             {
               "kind": "field",

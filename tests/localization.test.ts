@@ -9,7 +9,7 @@ mocha.setup(getMochaConfig());
 describe("<webwriter-interactive-video> localization", function () {
   this.timeout(30000);
   let w: any, english: string;
-  const label = () => w.options["hide-chapters"].label;
+  const label = () => w.options.playback.controls["hide-chapters"].label;
   const drawerLabel = () => w.shadowRoot.querySelector("video-chapter-drawer").shadowRoot.querySelector("sl-drawer").getAttribute("label");
 
   before(async function () {
@@ -49,7 +49,7 @@ describe("<webwriter-interactive-video> localization", function () {
     it("lets an interaction follow the lang of the widget around it", async function () {
       const interaction = w.querySelector("webwriter-video-interaction");
       await until(() => interaction.localize.getLocale() === "de", "the interaction's language");
-      assert.notEqual(interaction.options.startTime.label, "Start time");
+      assert.notEqual(interaction.options.timing.controls.startTime.label, "Start time");
     });
   });
 

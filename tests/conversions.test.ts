@@ -11,9 +11,53 @@ mocha.setup(getMochaConfig());
 
 /** A cue keeps milliseconds. */
 const ms = (seconds: number) => Math.round(seconds * 1000) / 1000;
-const from = Widget.convertFrom as Record<string, (this: any, input: any) => any>;
-const to = Widget.convertTo as Record<string, (this: any) => any>;
+const conversions = Widget.conversions;
 const vtt = (text: string, name = "cues.vtt") => new File([text], name, { type: "text/vtt" });
+
+describe("<webwriter-interactive-video> media files", function () {
+  afterEach(cleanup);
+
+  it("only replaces the current source in the returned edit", async function () {
+    const w = await mountEmpty();
+    const bytes = new Uint8Array(844);
+    const view = new DataView(bytes.buffer);
+    bytes.set(new TextEncoder().encode("RIFF"));
+    view.setUint32(4, bytes.length - 8, true);
+    bytes.set(new TextEncoder().encode("WAVEfmt "), 8);
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, 8000, true);
+    view.setUint32(28, 8000, true);
+    view.setUint16(32, 1, true);
+    view.setUint16(34, 8, true);
+    bytes.set(new TextEncoder().encode("data"), 36);
+    view.setUint32(40, 800, true);
+    bytes.fill(128, 44);
+    const before = w.innerHTML;
+    const apply = await w.importMedia([new File([bytes], "silent.wav", { type: "audio/wav" })]);
+    assert.equal(w.innerHTML, before);
+    assert.isFunction(apply);
+    apply();
+    assert.match(w.videoBase64, /^data:audio\/wav;base64,/);
+    assert.equal(w.videoType, "htmlaudio");
+    assert.equal(w.videoURL, "");
+  });
+
+  it("rejects oversized or invalid media without overwriting existing content", async function () {
+    const w = await mount();
+    const before = w.videoBase64;
+    const large = new File(["fake"], "large.mp4", { type: "video/mp4" });
+    Object.defineProperty(large, "size", { value: 8 * 1024 * 1024 + 1 });
+    for (const file of [large, new File(["not a video"], "wrong.mp4", { type: "video/mp4" })]) {
+      let message = "";
+      try { await w.importMedia([file]); } catch (err) { message = (err as Error).message; }
+      assert.isNotEmpty(message);
+      if (file === large) assert.include(message, "8 MiB");
+      assert.equal(w.videoBase64, before);
+    }
+  });
+});
 
 describe("<webwriter-interactive-video> WebVTT", function () {
   this.timeout(30000);
@@ -37,7 +81,7 @@ describe("<webwriter-interactive-video> WebVTT", function () {
 
   it("exports the widget as a .vtt file", async function () {
     const w: any = await mount();
-    const file = await to["text/vtt"].call(w);
+    const file = await w.exportWebVtt();
     assert.match(file.name, /\.vtt$/);
     assert.equal(file.type, "text/vtt");
     const { chapters, interactions } = parseWebVtt(await file.text());
@@ -50,14 +94,14 @@ describe("<webwriter-interactive-video> WebVTT", function () {
     const w: any = await mount();
     const before = JSON.stringify(w.chapterConfig);
     let message = "";
-    try { await from[".vtt"].call(w, vtt(noHeaderVtt)); } catch (error: any) { message = error.message; }
+    try { await w.importWebVtt([vtt(noHeaderVtt)]); } catch (error: any) { message = error.message; }
     assert.isAbove(message.length, 0);
     assert.equal(JSON.stringify(w.chapterConfig), before);
   });
 
   it("an import replaces chapters, retimes a matching interaction and adds the other", async function () {
     const w: any = await mount();
-    const apply = await from[".vtt"].call(w, vtt(validVtt));
+    const apply = await w.importWebVtt([vtt(validVtt)]);
     const count = w.querySelectorAll("webwriter-video-interaction").length;
     apply();
     await settle(w);
@@ -74,7 +118,7 @@ describe("<webwriter-interactive-video> WebVTT", function () {
     const w: any = await mount();
     const chapters = JSON.stringify(w.chapterConfig);
     const times = [...w.querySelectorAll("webwriter-video-interaction")].map((i: any) => [i.id, ms(i.startTime), ms(i.endTime)]);
-    (await from[".vtt"].call(w, await to["text/vtt"].call(w)))();
+    (await w.importWebVtt([await w.exportWebVtt()]))();
     await settle(w);
     assert.equal(JSON.stringify(w.chapterConfig), chapters);
     assert.deepEqual([...w.querySelectorAll("webwriter-video-interaction")].map((i: any) => [i.id, ms(i.startTime), ms(i.endTime)]), times);
@@ -89,46 +133,46 @@ describe("<webwriter-interactive-video> native media conversions", function () {
 
   it("takes the source of a video element", async function () {
     const w: any = await mountEmpty();
-    assert.notEqual(from.video.call(w, fragment('<video src="https://example.com/clip.mp4" title="Clip"></video>')), false);
+    assert.notEqual(conversions.video.from.call(w, fragment('<video src="https://example.com/clip.mp4" title="Clip"></video>')), false);
     assert.equal(w.videoURL, "https://example.com/clip.mp4");
     assert.equal(w.videoDetails.title, "Clip");
   });
 
   it("takes a source element and an audio element", async function () {
     const w: any = await mountEmpty();
-    assert.notEqual(from.video.call(w, fragment('<audio controls><source src="data:audio/wav;base64,AAAA"></audio>')), false);
+    assert.notEqual(conversions.video.from.call(w, fragment('<audio controls><source src="data:audio/wav;base64,AAAA"></audio>')), false);
     assert.equal(w.videoType, "htmlaudio");
     assert.isTrue(w.videoBase64.startsWith("data:audio/"));
   });
 
   it("declines an element without a source", async function () {
     const w: any = await mountEmpty();
-    assert.isFalse(from.video.call(w, fragment("<video></video>")));
+    assert.isFalse(conversions.video.from.call(w, fragment("<video></video>")));
     assert.equal(w.videoURL, "");
   });
 
   it("becomes a video element with controls, and no audio element", async function () {
     const w: any = await mount();
-    const video = to.video.call(w);
+    const video = conversions.video.to.call(w)!;
     assert.equal(video.localName, "video");
     assert.isTrue(video.hasAttribute("controls"));
-    assert.isTrue(video.getAttribute("src").startsWith("data:video/"));
-    assert.isNull(to.audio.call(w));
+    assert.isTrue(video.getAttribute("src")?.startsWith("data:video/"));
+    assert.isNull(conversions.audio.to.call(w));
   });
 
   it("has no element for a link to a video platform or without media", async function () {
     const w: any = await mountEmpty();
-    assert.isNull(to.video.call(w));
+    assert.isNull(conversions.video.to.call(w));
     w.videoURL = "https://www.youtube.com/watch?v=aqz-KE-bpKQ";
     w.videoType = "youtube";
-    assert.isNull(to.video.call(w));
+    assert.isNull(conversions.video.to.call(w));
   });
 
   it("the element goes in and comes out with the same source", async function () {
     const w: any = await mountEmpty();
-    from.video.call(w, fragment('<video src="https://example.com/clip.mp4"></video>'));
+    conversions.video.from.call(w, fragment('<video src="https://example.com/clip.mp4"></video>'));
     w.videoType = "htmlvideo";
-    assert.equal(to.video.call(w).getAttribute("src"), "https://example.com/clip.mp4");
+    assert.equal(conversions.video.to.call(w)!.getAttribute("src"), "https://example.com/clip.mp4");
   });
 });
 
@@ -138,8 +182,9 @@ describe("<webwriter-interactive-video> signals", function () {
 
   it("publishes the time and the chapter, stable and read only", async function () {
     const w: any = await mount();
-    const { time, chapter } = w.signals;
-    assert.strictEqual(w.signals.time, time);
+    const time = w.signals.time.signal;
+    const chapter = w.signals.chapter.signal;
+    assert.strictEqual(w.signals.time.signal, time);
     assert.isUndefined(time.set);
     w.videoPlayer.currentTime = 40;
     await until(() => time.get() > 39, "the time to be published");
@@ -150,20 +195,20 @@ describe("<webwriter-interactive-video> signals", function () {
 
   it("declares the signals it publishes, with the shapes of their values", async function () {
     const w: any = await mount();
-    const declared = (Widget as any).signals;
-    assert.deepEqual(Object.keys(declared).sort(), Object.keys(w.signals).sort());
+    const declared = w.signals;
+    assert.hasAllKeys(declared, ["time", "chapter"]);
     assert.equal(declared.time.shape, "number");
-    assert.isNumber(w.signals.time.get());
+    assert.isNumber(w.signals.time.signal.get());
     assert.equal(declared.chapter.shape, "string");
-    assert.isString(w.signals.chapter.get());
+    assert.isString(w.signals.chapter.signal.get());
   });
 
   it("updates the chapter signal when chapters or visibility change while paused", async function () {
     const w: any = await mount();
     w.chapterConfig = [{ title: "Renamed", startTime: 0 }];
-    await until(() => w.signals.chapter.get() === "Renamed", "the renamed chapter");
+    await until(() => w.signals.chapter.signal.get() === "Renamed", "the renamed chapter");
     w.hideChapters = true;
-    await until(() => w.signals.chapter.get() === "", "no chapter while hidden");
+    await until(() => w.signals.chapter.signal.get() === "", "no chapter while hidden");
   });
 
   it("round trips options through attributes", async function () {
@@ -182,8 +227,8 @@ describe("<webwriter-interactive-video> signals", function () {
     const w: any = await mount();
     w.hideChapters = true;
     w.playback.publishTime(40);
-    assert.equal(w.signals.chapter.get(), "");
-    assert.equal(w.signals.time.get(), 40);
+    assert.equal(w.signals.chapter.signal.get(), "");
+    assert.equal(w.signals.time.signal.get(), 40);
   });
 });
 

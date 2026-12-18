@@ -11,7 +11,7 @@ import SlButton from "@shoelace-style/shoelace/dist/components/button/button.com
 import SlIcon from "@shoelace-style/shoelace/dist/components/icon/icon.component.js";
 import SlIconButton from "@shoelace-style/shoelace/dist/components/icon-button/icon-button.component.js";
 import SlSwitch from "@shoelace-style/shoelace/dist/components/switch/switch.component.js";
-import "@shoelace-style/shoelace/dist/themes/light.css";
+import "@webwriter/lit/shoelace.css";
 
 import {
   videoContext,
